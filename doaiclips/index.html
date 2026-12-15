@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>斗艾 (eat1025) 實況剪輯庫</title>
+  <title>mmgeneral 剪輯分類庫</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -14,7 +14,7 @@
     }
     header {
       max-width: 1200px;
-      margin: 0 auto 24px;
+      margin: 0 auto 16px;
       display: flex;
       flex-wrap: wrap;
       justify-content: space-between;
@@ -32,6 +32,30 @@
       font-size: 0.95rem;
     }
     input[type="text"]:focus { outline: none; border-color: #9147ff; }
+    .filters {
+      max-width: 1200px;
+      margin: 0 auto 24px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .filter-btn {
+      background: #18181b;
+      color: #efeff1;
+      border: 1px solid #303032;
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .filter-btn:hover { border-color: #9147ff; }
+    .filter-btn.active {
+      background: #9147ff;
+      border-color: #9147ff;
+      color: #fff;
+      font-weight: 600;
+    }
     .grid {
       max-width: 1200px;
       margin: 0 auto;
@@ -79,6 +103,17 @@
       padding: 2px 6px;
       border-radius: 4px;
       font-size: 0.75rem;
+    }
+    .badge {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      background: rgba(145, 71, 255, 0.9);
+      color: #fff;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 0.75rem;
+      font-weight: 600;
     }
     .info {
       padding: 14px;
@@ -139,9 +174,16 @@
 <body>
 
 <header>
-  <h1>斗艾 (eat1025) 實況剪輯自動蒐集庫</h1>
+  <h1>mmgeneral 剪輯分類庫</h1>
   <input type="text" id="search" placeholder="搜尋標題或剪輯者...">
 </header>
+
+<div class="filters" id="filters">
+  <button class="filter-btn active" data-cat="ALL">全部</button>
+  <button class="filter-btn" data-cat="G4">G4</button>
+  <button class="filter-btn" data-cat="狂野貝貝兒">狂野貝貝兒</button>
+  <button class="filter-btn" data-cat="貝貝兒">貝貝兒</button>
+</div>
 
 <div class="grid" id="grid"></div>
 
@@ -154,16 +196,37 @@
 
 <script>
   let allClips = [];
+  let currentCat = 'ALL';
   const parentDomain = window.location.hostname || 'jnis2008.github.io';
 
   async function loadClips() {
     try {
       const res = await fetch(`./clips.json?t=${Date.now()}`);
       allClips = await res.json();
-      renderClips(allClips);
+      applyFilters();
     } catch (e) {
       document.getElementById('grid').innerHTML = '<p style="color:#adadb8;">尚無剪輯資料或讀取失敗。</p>';
     }
+  }
+
+  function matchCategory(clip, cat) {
+    if (cat === 'ALL') return true;
+    const title = (clip.title || '').toLowerCase();
+    const matched = Array.isArray(clip.matched_keywords) ? clip.matched_keywords : [];
+    const target = cat.toLowerCase();
+    return matched.some(k => k.toLowerCase() === target) || title.includes(target);
+  }
+
+  function applyFilters() {
+    const kw = document.getElementById('search').value.trim().toLowerCase();
+    const filtered = allClips.filter(c => {
+      const catOk = matchCategory(c, currentCat);
+      const kwOk = !kw ||
+        (c.title && c.title.toLowerCase().includes(kw)) ||
+        (c.creator_name && c.creator_name.toLowerCase().includes(kw));
+      return catOk && kwOk;
+    });
+    renderClips(filtered);
   }
 
   function renderClips(clips) {
@@ -179,10 +242,14 @@
         hour: '2-digit',
         minute: '2-digit'
       });
+      const tagText = Array.isArray(c.matched_keywords) && c.matched_keywords.length
+        ? c.matched_keywords.join(' / ')
+        : (c.category || '剪輯');
       return `
         <div class="card">
           <div class="thumb-wrap" onclick="openPlayer('${c.embed_url}')">
             <img src="${c.thumbnail_url}" alt="${c.title}" loading="lazy">
+            <span class="badge">${tagText}</span>
             <span class="views">👁 ${c.view_count}</span>
             <span class="duration">${Math.round(c.duration)}s</span>
           </div>
@@ -206,6 +273,15 @@
     modal.classList.add('active');
   }
 
+  document.querySelectorAll('.filter-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      currentCat = btn.dataset.cat;
+      applyFilters();
+    });
+  });
+
   document.getElementById('closeModal').onclick = () => {
     document.getElementById('modal').classList.remove('active');
     document.getElementById('player').src = '';
@@ -215,14 +291,7 @@
     if (e.target.id === 'modal') document.getElementById('closeModal').click();
   };
 
-  document.getElementById('search').addEventListener('input', (e) => {
-    const kw = e.target.value.toLowerCase();
-    const filtered = allClips.filter(c =>
-      (c.title && c.title.toLowerCase().includes(kw)) ||
-      (c.creator_name && c.creator_name.toLowerCase().includes(kw))
-    );
-    renderClips(filtered);
-  });
+  document.getElementById('search').addEventListener('input', applyFilters);
 
   loadClips();
 </script>
