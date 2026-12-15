@@ -7,12 +7,9 @@ CLIENT_ID = os.environ["TWITCH_CLIENT_ID"]
 CLIENT_SECRET = os.environ["TWITCH_CLIENT_SECRET"]
 CHANNEL_LOGIN = "mmgeneral"
 
-# 目標關鍵字（G4 不分大小寫）
 KEYWORDS = ["G4", "狂野貝貝兒", "貝貝兒"]
-
-# 每次執行往回抓幾天；若想一次補較久以前的剪輯，可先調大（例如 60 或 180）
 DAYS_BACK = 30
-JSON_PATH = "mmgeneral/clips.json"
+JSON_PATH = "doaiclips/clips.json"
 
 
 def match_keywords(title: str) -> list[str]:
@@ -33,7 +30,6 @@ def auto_category(matched: list[str], game_name: str) -> str:
     return game_name or "未分類"
 
 
-# 1. 取得 App Access Token
 token_res = requests.post(
     "https://id.twitch.tv/oauth2/token",
     params={
@@ -51,7 +47,6 @@ headers = {
     "Authorization": f"Bearer {access_token}",
 }
 
-# 2. 查詢 mmgeneral 的 broadcaster_id
 user_res = requests.get(
     "https://api.twitch.tv/helix/users",
     headers=headers,
@@ -64,7 +59,6 @@ if not users:
     raise RuntimeError(f"找不到 Twitch 頻道：{CHANNEL_LOGIN}")
 broadcaster_id = users[0]["id"]
 
-# 3. 分頁抓取指定時間區間內的剪輯
 started_at = (datetime.now(timezone.utc) - timedelta(days=DAYS_BACK)).strftime("%Y-%m-%dT%H:%M:%SZ")
 fetched_clips = []
 cursor = None
@@ -91,7 +85,6 @@ while True:
     if not cursor:
         break
 
-# 4. 只保留標題符合關鍵字的剪輯
 filtered_clips = []
 for c in fetched_clips:
     matched = match_keywords(c.get("title", ""))
@@ -99,7 +92,6 @@ for c in fetched_clips:
         c["matched_keywords"] = matched
         filtered_clips.append(c)
 
-# 5. 批次查詢 game_id 對應的遊戲名稱
 game_ids = list({c.get("game_id") for c in filtered_clips if c.get("game_id")})
 game_map = {}
 for i in range(0, len(game_ids), 100):
@@ -114,7 +106,6 @@ for i in range(0, len(game_ids), 100):
     for g in games_res.json().get("data", []):
         game_map[g["id"]] = g["name"]
 
-# 6. 讀取既有 mmgeneral/clips.json 並合併去重
 os.makedirs(os.path.dirname(JSON_PATH), exist_ok=True)
 try:
     with open(JSON_PATH, "r", encoding="utf-8") as f:
