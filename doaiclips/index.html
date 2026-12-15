@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>斗艾 (eat1025) 實況剪輯庫</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #0e0e10;
+      color: #efeff1;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      padding: 24px;
+    }
+    header {
+      max-width: 1200px;
+      margin: 0 auto 24px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+    }
+    h1 { font-size: 1.5rem; color: #bf94ff; }
+    input[type="text"] {
+      background: #18181b;
+      border: 1px solid #303032;
+      color: #fff;
+      padding: 10px 14px;
+      border-radius: 6px;
+      width: 280px;
+      font-size: 0.95rem;
+    }
+    input[type="text"]:focus { outline: none; border-color: #9147ff; }
+    .grid {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 20px;
+    }
+    .card {
+      background: #18181b;
+      border-radius: 8px;
+      overflow: hidden;
+      transition: transform 0.15s;
+      border: 1px solid #26262c;
+      display: flex;
+      flex-direction: column;
+    }
+    .card:hover { transform: translateY(-3px); border-color: #9147ff; }
+    .thumb-wrap {
+      position: relative;
+      cursor: pointer;
+      aspect-ratio: 16/9;
+      background: #000;
+    }
+    .thumb-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .duration {
+      position: absolute;
+      bottom: 8px;
+      right: 8px;
+      background: rgba(0,0,0,0.8);
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 0.75rem;
+      font-weight: bold;
+    }
+    .views {
+      position: absolute;
+      bottom: 8px;
+      left: 8px;
+      background: rgba(0,0,0,0.8);
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 0.75rem;
+    }
+    .info {
+      padding: 14px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .title {
+      font-size: 1rem;
+      font-weight: 600;
+      line-height: 1.4;
+      color: #fff;
+      text-decoration: none;
+    }
+    .title:hover { color: #bf94ff; }
+    .meta {
+      font-size: 0.8rem;
+      color: #adadb8;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.85);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .modal.active { display: flex; }
+    .modal-content {
+      width: 100%;
+      max-width: 960px;
+      aspect-ratio: 16/9;
+      background: #000;
+      position: relative;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .close-btn {
+      position: absolute;
+      top: -36px;
+      right: 0;
+      color: #fff;
+      background: none;
+      border: none;
+      font-size: 1.5rem;
+      cursor: pointer;
+    }
+    iframe { width: 100%; height: 100%; border: none; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>斗艾 (eat1025) 實況剪輯自動蒐集庫</h1>
+  <input type="text" id="search" placeholder="搜尋標題或剪輯者...">
+</header>
+
+<div class="grid" id="grid"></div>
+
+<div class="modal" id="modal">
+  <div class="modal-content">
+    <button class="close-btn" id="closeModal">✕ 關閉</button>
+    <iframe id="player" allowfullscreen></iframe>
+  </div>
+</div>
+
+<script>
+  let allClips = [];
+  const parentDomain = window.location.hostname || 'jnis2008.github.io';
+
+  async function loadClips() {
+    try {
+      const res = await fetch(`./clips.json?t=${Date.now()}`);
+      allClips = await res.json();
+      renderClips(allClips);
+    } catch (e) {
+      document.getElementById('grid').innerHTML = '<p style="color:#adadb8;">尚無剪輯資料或讀取失敗。</p>';
+    }
+  }
+
+  function renderClips(clips) {
+    const grid = document.getElementById('grid');
+    if (!Array.isArray(clips) || clips.length === 0) {
+      grid.innerHTML = '<p style="color:#adadb8;">目前沒有符合的剪輯。</p>';
+      return;
+    }
+    grid.innerHTML = clips.map(c => {
+      const date = new Date(c.created_at).toLocaleString('zh-TW', {
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+      return `
+        <div class="card">
+          <div class="thumb-wrap" onclick="openPlayer('${c.embed_url}')">
+            <img src="${c.thumbnail_url}" alt="${c.title}" loading="lazy">
+            <span class="views">👁 ${c.view_count}</span>
+            <span class="duration">${Math.round(c.duration)}s</span>
+          </div>
+          <div class="info">
+            <a class="title" href="${c.url}" target="_blank" rel="noopener">${c.title}</a>
+            <div class="meta">
+              <span>✂️ ${c.creator_name}</span>
+              <span>${date}</span>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function openPlayer(embedUrl) {
+    const modal = document.getElementById('modal');
+    const player = document.getElementById('player');
+    const sep = embedUrl.includes('?') ? '&' : '?';
+    player.src = `${embedUrl}${sep}parent=${parentDomain}&autoplay=true`;
+    modal.classList.add('active');
+  }
+
+  document.getElementById('closeModal').onclick = () => {
+    document.getElementById('modal').classList.remove('active');
+    document.getElementById('player').src = '';
+  };
+
+  document.getElementById('modal').onclick = (e) => {
+    if (e.target.id === 'modal') document.getElementById('closeModal').click();
+  };
+
+  document.getElementById('search').addEventListener('input', (e) => {
+    const kw = e.target.value.toLowerCase();
+    const filtered = allClips.filter(c =>
+      (c.title && c.title.toLowerCase().includes(kw)) ||
+      (c.creator_name && c.creator_name.toLowerCase().includes(kw))
+    );
+    renderClips(filtered);
+  });
+
+  loadClips();
+</script>
+</body>
+</html>
