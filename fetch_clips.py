@@ -7,30 +7,17 @@ CLIENT_ID = os.environ["TWITCH_CLIENT_ID"]
 CLIENT_SECRET = os.environ["TWITCH_CLIENT_SECRET"]
 CHANNEL_LOGIN = "mmgeneral"
 
-KEYWORDS = ["G4", "狂野貝貝兒", "貝貝兒"]
+KEYWORDS = ["G4", "貝貝兒", "狂野貝貝兒"]
 
-# 往前掃描總天數（730 = 約 2 年；若歷史剪輯更久可改 1095）與每次視窗天數
+# 往前掃描總天數（可依需要調整，例如 365 或 730）與單次時間窗天數
 TOTAL_DAYS = 730
 CHUNK_DAYS = 30
 JSON_PATH = "doaiclips/clips.json"
 
 
-def match_keywords(title: str) -> list[str]:
-    t_raw = title or ""
-    t_low = t_raw.lower()
-    matched = []
-    for kw in KEYWORDS:
-        if kw.lower() in t_low:
-            matched.append(kw)
-    return matched
-
-
-def auto_category(matched: list[str], game_name: str) -> str:
-    if "狂野貝貝兒" in matched or "貝貝兒" in matched:
-        return "貝貝兒 / 狂野貝貝兒"
-    if "G4" in matched:
-        return "G4"
-    return game_name or "未分類"
+def has_keyword(title: str) -> bool:
+    t_low = (title or "").lower()
+    return any(kw.lower() in t_low for kw in KEYWORDS)
 
 
 def fetch_window(headers: dict, broadcaster_id: str, start_dt: datetime, end_dt: datetime) -> list[dict]:
@@ -92,13 +79,13 @@ if not users:
     raise RuntimeError(f"找不到 Twitch 頻道：{CHANNEL_LOGIN}")
 broadcaster_id = users[0]["id"]
 
-# 3. 分段時間窗抓取歷史剪輯
+# 3. 分段抓取剪輯並只保留標題含關鍵字的片段
 now_utc = datetime.now(timezone.utc)
-fetched_by_id = {}
-scanned_count = 0
-
-current_end = now_utc
 earliest_start = now_utc - timedelta(days=TOTAL_DAYS)
+current_end = now_utc
+
+scanned_count = 0
+matched_by_id = {}
 
 while current_end > earliest_start:
     current_start = max(earliest_start, current_end - timedelta(days=CHUNK_DAYS))
@@ -106,34 +93,11 @@ while current_end > earliest_start:
     scanned_count += len(chunk_clips)
     for c in chunk_clips:
         cid = c.get("id")
-        if cid:
-            fetched_by_id[cid] = c
+        if cid and has_keyword(c.get("title", "")):
+            matched_by_id[cid] = c
     current_end = current_start
 
-# 4. 過濾標題包含 G4 / 狂野貝貝兒 / 貝貝兒
-filtered_clips = []
-for c in fetched_by_id.values():
-    matched = match_keywords(c.get("title", ""))
-    if matched:
-        c["matched_keywords"] = matched
-        filtered_clips.append(c)
-
-# 5. 批次查詢 game_id 對應的遊戲名稱
-game_ids = list({c.get("game_id") for c in filtered_clips if c.get("game_id")})
-game_map = {}
-for i in range(0, len(game_ids), 100):
-    batch = game_ids[i : i + 100]
-    games_res = requests.get(
-        "https://api.twitch.tv/helix/games",
-        headers=headers,
-        params=[("id", gid) for gid in batch],
-        timeout=15,
-    )
-    games_res.raise_for_status()
-    for g in games_res.json().get("data", []):
-        game_map[g["id"]] = g["name"]
-
-# 6. 讀取既有 doaiclips/clips.json 並合併去重
+# 4. 讀取既有 doaiclips/clips.json 並合併去重
 os.makedirs(os.path.dirname(JSON_PATH), exist_ok=True)
 try:
     with open(JSON_PATH, "r", encoding="utf-8") as f:
@@ -143,20 +107,12 @@ try:
 except (FileNotFoundError, json.JSONDecodeError):
     existing_clips = []
 
-existing_by_id = {c.get("id"): c for c in existing_clips if c.get("id")}
-
-for c in filtered_clips:
-    cid = c.get("id")
-    if not cid:
-        continue
-    gname = game_map.get(c.get("game_id"), "")
-    c["game_name"] = gname
-    old_item = existing_by_id.get(cid, {})
-    c["category"] = old_item.get("category") or auto_category(c["matched_keywords"], gname)
-    existing_by_id[cid] = c
+merged_by_id = {c.get("id"): c for c in existing_clips if c.get("id")}
+for cid, clip in matched_by_id.items():
+    merged_by_id[cid] = clip
 
 all_clips = sorted(
-    existing_by_id.values(),
+    merged_by_id.values(),
     key=lambda x: x.get("created_at", ""),
     reverse=True,
 )
@@ -165,6 +121,6 @@ with open(JSON_PATH, "w", encoding="utf-8") as f:
     json.dump(all_clips, f, ensure_ascii=False, indent=2)
 
 print(
-    f"分段掃描共 {scanned_count} 筆（去重 {len(fetched_by_id)} 部），"
-    f"符合關鍵字 {len(filtered_clips)} 部，目前 {JSON_PATH} 總計 {len(all_clips)} 部。"
+    f"共掃描 {scanned_count} 筆剪輯，本次符合關鍵字 {len(matched_by_id)} 部，"
+    f"目前 {JSON_PATH} 總計 {len(all_clips)} 部。"
 )
