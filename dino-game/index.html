@@ -109,14 +109,15 @@ const message = document.getElementById("message");
 
 let ground = 245;
 let score = 0;
-let best = Number(localStorage.getItem("dinoBest")) || 0;
+let best = Math.floor(Number(localStorage.getItem("dinoBest"))) || 0;
 let speed = 6;
 let playing = false;
 let gameOver = false;
 let frame = 0;
+let nextSpawnFrame = 90;
+let animationId = null;
 let obstacles = [];
 let clouds = [];
-let particles = [];
 
 const dino = {
     x: 90,
@@ -134,7 +135,7 @@ function drawDino() {
     ctx.fillStyle = "#535353";
 
     let h = dino.ducking && !dino.jumping ? 27 : 48;
-    let y = ground - h;
+    let y = dino.jumping ? dino.y : ground - h;
 
     // 身體
     ctx.fillRect(dino.x, y + 12, 34, h - 12);
@@ -153,17 +154,20 @@ function drawDino() {
         ctx.fillStyle = "#535353";
     }
 
-    // 腳
-    if (frame % 10 < 5 && !dino.jumping) {
-        ctx.fillRect(dino.x + 7, ground - 12, 8, 12);
-        ctx.fillRect(dino.x + 25, ground - 7, 8, 7);
+    // 腳（跟隨 y 座標）
+    if (dino.jumping) {
+        ctx.fillRect(dino.x + 7, y + h - 10, 8, 10);
+        ctx.fillRect(dino.x + 25, y + h - 10, 8, 10);
+    } else if (frame % 10 < 5) {
+        ctx.fillRect(dino.x + 7, y + h - 12, 8, 12);
+        ctx.fillRect(dino.x + 25, y + h - 7, 8, 7);
     } else {
-        ctx.fillRect(dino.x + 7, ground - 7, 8, 7);
-        ctx.fillRect(dino.x + 25, ground - 12, 8, 12);
+        ctx.fillRect(dino.x + 7, y + h - 7, 8, 7);
+        ctx.fillRect(dino.x + 25, y + h - 12, 8, 12);
     }
 
     // 尾巴
-    ctx.fillRect(dino.x - 10, y + 25, 12, 7);
+    ctx.fillRect(dino.x - 10, y + (h === 48 ? 25 : 14), 12, 7);
 }
 
 function drawCactus(x, y, w, h) {
@@ -204,11 +208,14 @@ function drawCloud(x, y) {
 }
 
 function spawnObstacle() {
-    const bird = Math.random() > 0.75;
+    const bird = Math.random() > 0.72;
+    // 鳥有兩種高度：低空需蹲下閃避，高空可站著通過或跳過
+    const birdHeights = [ground - 55, ground - 85];
+    const birdY = birdHeights[Math.floor(Math.random() * birdHeights.length)];
 
     obstacles.push({
         x: canvas.width,
-        y: bird ? ground - 90 - Math.random()*25 : ground - 38,
+        y: bird ? birdY : ground - 38,
         width: bird ? 42 : 30,
         height: bird ? 25 : 38,
         bird
@@ -219,6 +226,12 @@ function jump() {
     if (!playing && !gameOver) {
         playing = true;
         message.innerText = "GOOD LUCK!";
+        if (dino.velocity === 0) {
+            dino.velocity = -14;
+            dino.jumping = true;
+        }
+        loop();
+        return;
     }
 
     if (playing && !dino.jumping && !dino.ducking) {
@@ -228,11 +241,16 @@ function jump() {
 }
 
 function restart() {
+    if (animationId) {
+        cancelAnimationFrame(animationId);
+        animationId = null;
+    }
     score = 0;
     speed = 6;
     frame = 0;
+    nextSpawnFrame = 90;
     obstacles = [];
-    particles = [];
+    clouds = [];
     dino.y = ground - 48;
     dino.velocity = 0;
     dino.jumping = false;
@@ -256,12 +274,15 @@ function endGame() {
     playing = false;
     gameOver = true;
 
-    if (score > best) {
-        best = score;
+    const finalScore = Math.floor(score);
+    if (finalScore > best) {
+        best = finalScore;
         localStorage.setItem("dinoBest", best);
     }
 
+    bestText.innerText = "BEST: " + String(best).padStart(5, "0");
     message.innerText = "GAME OVER! 按 SPACE 或重新開始";
+    draw();
 }
 
 function update() {
@@ -284,32 +305,37 @@ function update() {
         dino.jumping = false;
     }
 
-    // 產生障礙物
-    if (frame % Math.floor(85 + Math.random()*35) === 0) {
+    // 穩定隨機間隔產生障礙物
+    if (frame >= nextSpawnFrame) {
         spawnObstacle();
+        const minGap = Math.max(45, 75 - speed * 2);
+        const maxGap = Math.max(70, 120 - speed * 2);
+        nextSpawnFrame = frame + Math.floor(minGap + Math.random() * (maxGap - minGap));
     }
 
-    // 障礙物移動
-    obstacles.forEach(o => {
-        o.x -= speed;
+    // 障礙物移動與碰撞檢測
+    let player = {
+        x: dino.x,
+        y: dino.ducking && !dino.jumping ? ground - 27 : dino.y,
+        width: dino.width,
+        height: dino.ducking && !dino.jumping ? 27 : 48
+    };
 
-        let player = {
-            x: dino.x,
-            y: dino.ducking && !dino.jumping ? ground - 27 : dino.y,
-            width: dino.width,
-            height: dino.ducking && !dino.jumping ? 27 : 48
-        };
+    for (let i = 0; i < obstacles.length; i++) {
+        let o = obstacles[i];
+        o.x -= speed;
 
         if (collision(player, o)) {
             endGame();
+            return;
         }
-    });
+    }
 
     obstacles = obstacles.filter(o => o.x > -60);
 
     // 雲朵
     if (frame % 100 === 0) {
-        clouds.push({x: canvas.width, y: 40 + Math.random()*90});
+        clouds.push({x: canvas.width, y: 40 + Math.random() * 90});
     }
 
     clouds.forEach(c => c.x -= 1.5);
@@ -368,7 +394,9 @@ function loop() {
     update();
     draw();
 
-    if (playing) requestAnimationFrame(loop);
+    if (playing) {
+        animationId = requestAnimationFrame(loop);
+    }
 }
 
 document.addEventListener("keydown", e => {
