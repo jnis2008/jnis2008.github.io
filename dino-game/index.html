@@ -1,0 +1,405 @@
+
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dino Run - Chrome Style</title>
+<style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background: #f7f7f7;
+    font-family: Arial, sans-serif;
+    overflow: hidden;
+    user-select: none;
+}
+
+.game-container {
+    width: 100%;
+    max-width: 1000px;
+    margin: 100px auto;
+    padding: 20px;
+}
+
+.top {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 25px;
+    color: #535353;
+    font-size: 18px;
+    font-weight: bold;
+}
+
+canvas {
+    width: 100%;
+    background: #f7f7f7;
+    border-bottom: 2px solid #535353;
+    display: block;
+}
+
+h1 {
+    text-align: center;
+    color: #535353;
+    margin-bottom: 35px;
+    letter-spacing: 3px;
+}
+
+.info {
+    text-align: center;
+    margin-top: 25px;
+    color: #777;
+    line-height: 2;
+}
+
+button {
+    background: #535353;
+    color: white;
+    border: none;
+    padding: 12px 30px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 16px;
+    margin-top: 15px;
+}
+
+button:hover {
+    background: #333;
+}
+
+@media(max-width:600px) {
+    .game-container {
+        margin-top: 50px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<div class="game-container">
+    <h1>DINO RUN</h1>
+
+    <div class="top">
+        <span>🦖 DINO GAME</span>
+        <span id="score">SCORE: 00000</span>
+        <span id="best">BEST: 00000</span>
+    </div>
+
+    <canvas id="game" width="960" height="300"></canvas>
+
+    <div class="info">
+        <p>SPACE / ↑ : 跳躍</p>
+        <p>↓ : 蹲下</p>
+        <button onclick="restart()">重新開始</button>
+        <p id="message">按下 SPACE 開始遊戲！</p>
+    </div>
+</div>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+const scoreText = document.getElementById("score");
+const bestText = document.getElementById("best");
+const message = document.getElementById("message");
+
+let ground = 245;
+let score = 0;
+let best = Number(localStorage.getItem("dinoBest")) || 0;
+let speed = 6;
+let playing = false;
+let gameOver = false;
+let frame = 0;
+let obstacles = [];
+let clouds = [];
+let particles = [];
+
+const dino = {
+    x: 90,
+    y: ground - 48,
+    width: 42,
+    height: 48,
+    velocity: 0,
+    jumping: false,
+    ducking: false
+};
+
+bestText.innerText = "BEST: " + String(best).padStart(5, "0");
+
+function drawDino() {
+    ctx.fillStyle = "#535353";
+
+    let h = dino.ducking && !dino.jumping ? 27 : 48;
+    let y = ground - h;
+
+    // 身體
+    ctx.fillRect(dino.x, y + 12, 34, h - 12);
+
+    // 頭部
+    if (h === 48) {
+        ctx.fillRect(dino.x + 18, y, 28, 25);
+        ctx.fillStyle = "white";
+        ctx.fillRect(dino.x + 37, y + 5, 4, 4);
+        ctx.fillStyle = "#535353";
+        ctx.fillRect(dino.x + 20, y + 25, 7, 5);
+    } else {
+        ctx.fillRect(dino.x + 20, y + 3, 27, 18);
+        ctx.fillStyle = "white";
+        ctx.fillRect(dino.x + 39, y + 7, 4, 4);
+        ctx.fillStyle = "#535353";
+    }
+
+    // 腳
+    if (frame % 10 < 5 && !dino.jumping) {
+        ctx.fillRect(dino.x + 7, ground - 12, 8, 12);
+        ctx.fillRect(dino.x + 25, ground - 7, 8, 7);
+    } else {
+        ctx.fillRect(dino.x + 7, ground - 7, 8, 7);
+        ctx.fillRect(dino.x + 25, ground - 12, 8, 12);
+    }
+
+    // 尾巴
+    ctx.fillRect(dino.x - 10, y + 25, 12, 7);
+}
+
+function drawCactus(x, y, w, h) {
+    ctx.fillStyle = "#535353";
+
+    ctx.fillRect(x + w/3, y, w/3, h);
+
+    ctx.fillRect(x, y + h/3, w/3, 6);
+    ctx.fillRect(x, y + h/3 - 12, 6, 18);
+
+    ctx.fillRect(x + w*2/3, y + h/2, w/3, 6);
+    ctx.fillRect(x + w*2/3 + w/3 - 6, y + h/2 - 12, 6, 18);
+}
+
+function drawBird(x, y) {
+    ctx.fillStyle = "#535353";
+    ctx.fillRect(x, y + 8, 35, 12);
+    ctx.fillRect(x + 24, y, 13, 13);
+    ctx.fillRect(x + 33, y + 5, 10, 4);
+
+    if (frame % 20 < 10) {
+        ctx.fillRect(x + 8, y - 9, 15, 12);
+    } else {
+        ctx.fillRect(x + 8, y + 18, 15, 12);
+    }
+
+    ctx.fillStyle = "white";
+    ctx.fillRect(x + 31, y + 3, 3, 3);
+}
+
+function drawCloud(x, y) {
+    ctx.fillStyle = "#ddd";
+    ctx.beginPath();
+    ctx.arc(x, y, 12, 0, Math.PI * 2);
+    ctx.arc(x + 15, y - 5, 15, 0, Math.PI * 2);
+    ctx.arc(x + 30, y, 12, 0, Math.PI * 2);
+    ctx.fill();
+}
+
+function spawnObstacle() {
+    const bird = Math.random() > 0.75;
+
+    obstacles.push({
+        x: canvas.width,
+        y: bird ? ground - 90 - Math.random()*25 : ground - 38,
+        width: bird ? 42 : 30,
+        height: bird ? 25 : 38,
+        bird
+    });
+}
+
+function jump() {
+    if (!playing && !gameOver) {
+        playing = true;
+        message.innerText = "GOOD LUCK!";
+    }
+
+    if (playing && !dino.jumping && !dino.ducking) {
+        dino.velocity = -14;
+        dino.jumping = true;
+    }
+}
+
+function restart() {
+    score = 0;
+    speed = 6;
+    frame = 0;
+    obstacles = [];
+    particles = [];
+    dino.y = ground - 48;
+    dino.velocity = 0;
+    dino.jumping = false;
+    dino.ducking = false;
+    playing = true;
+    gameOver = false;
+    message.innerText = "GOOD LUCK!";
+    loop();
+}
+
+function collision(a, b) {
+    return (
+        a.x + 8 < b.x + b.width - 5 &&
+        a.x + a.width - 8 > b.x + 5 &&
+        a.y + 8 < b.y + b.height &&
+        a.y + a.height - 5 > b.y
+    );
+}
+
+function endGame() {
+    playing = false;
+    gameOver = true;
+
+    if (score > best) {
+        best = score;
+        localStorage.setItem("dinoBest", best);
+    }
+
+    message.innerText = "GAME OVER! 按 SPACE 或重新開始";
+}
+
+function update() {
+    if (!playing) return;
+
+    frame++;
+    score += 0.15;
+    speed = 6 + Math.min(score / 100, 9);
+
+    scoreText.innerText = "SCORE: " + String(Math.floor(score)).padStart(5, "0");
+    bestText.innerText = "BEST: " + String(best).padStart(5, "0");
+
+    // 重力
+    dino.y += dino.velocity;
+    dino.velocity += 0.7;
+
+    if (dino.y >= ground - 48) {
+        dino.y = ground - 48;
+        dino.velocity = 0;
+        dino.jumping = false;
+    }
+
+    // 產生障礙物
+    if (frame % Math.floor(85 + Math.random()*35) === 0) {
+        spawnObstacle();
+    }
+
+    // 障礙物移動
+    obstacles.forEach(o => {
+        o.x -= speed;
+
+        let player = {
+            x: dino.x,
+            y: dino.ducking && !dino.jumping ? ground - 27 : dino.y,
+            width: dino.width,
+            height: dino.ducking && !dino.jumping ? 27 : 48
+        };
+
+        if (collision(player, o)) {
+            endGame();
+        }
+    });
+
+    obstacles = obstacles.filter(o => o.x > -60);
+
+    // 雲朵
+    if (frame % 100 === 0) {
+        clouds.push({x: canvas.width, y: 40 + Math.random()*90});
+    }
+
+    clouds.forEach(c => c.x -= 1.5);
+    clouds = clouds.filter(c => c.x > -60);
+}
+
+function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // 地面
+    ctx.strokeStyle = "#535353";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, ground);
+    ctx.lineTo(canvas.width, ground);
+    ctx.stroke();
+
+    // 地面小石頭
+    ctx.fillStyle = "#aaa";
+    for (let i = 0; i < 20; i++) {
+        let x = (i * 73 - frame * speed) % canvas.width;
+        if (x < 0) x += canvas.width;
+        ctx.fillRect(x, ground + 12, 3, 2);
+    }
+
+    clouds.forEach(c => drawCloud(c.x, c.y));
+
+    obstacles.forEach(o => {
+        if (o.bird) drawBird(o.x, o.y);
+        else drawCactus(o.x, o.y, o.width, o.height);
+    });
+
+    drawDino();
+
+    if (!playing && !gameOver) {
+        ctx.fillStyle = "#888";
+        ctx.font = "20px Arial";
+        ctx.textAlign = "center";
+        ctx.fillText("PRESS SPACE TO START", canvas.width/2, 100);
+    }
+
+    if (gameOver) {
+        ctx.fillStyle = "#535353";
+        ctx.font = "bold 32px Arial";
+        ctx.textAlign = "center";
+        ctx.fillText("GAME OVER", canvas.width/2, 110);
+    }
+}
+
+function loop() {
+    if (!playing) {
+        draw();
+        return;
+    }
+
+    update();
+    draw();
+
+    if (playing) requestAnimationFrame(loop);
+}
+
+document.addEventListener("keydown", e => {
+    if (["Space", "ArrowUp", "ArrowDown"].includes(e.code)) {
+        e.preventDefault();
+    }
+
+    if (e.code === "Space" || e.code === "ArrowUp") {
+        if (gameOver) restart();
+        else jump();
+    }
+
+    if (e.code === "ArrowDown" && playing) {
+        dino.ducking = true;
+    }
+});
+
+document.addEventListener("keyup", e => {
+    if (e.code === "ArrowDown") {
+        dino.ducking = false;
+    }
+});
+
+canvas.addEventListener("pointerdown", () => {
+    if (gameOver) restart();
+    else jump();
+});
+
+draw();
+</script>
+
+</body>
+</html>
