@@ -1,432 +1,1133 @@
 <!DOCTYPE html>
-<html lang="zh-TW">
+<html lang="zh-Hant">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Dino Run - Chrome Style</title>
-<style>
-* {
-    margin: 0;
-    padding: 0;
-    box-sizing: border-box;
-}
-
-body {
-    background: #f7f7f7;
-    font-family: Arial, sans-serif;
-    overflow: hidden;
-    user-select: none;
-}
-
-.game-container {
-    width: 100%;
-    max-width: 1000px;
-    margin: 100px auto;
-    padding: 20px;
-}
-
-.top {
-    display: flex;
-    justify-content: space-between;
-    margin-bottom: 25px;
-    color: #535353;
-    font-size: 18px;
-    font-weight: bold;
-}
-
-canvas {
-    width: 100%;
-    background: #f7f7f7;
-    border-bottom: 2px solid #535353;
-    display: block;
-}
-
-h1 {
-    text-align: center;
-    color: #535353;
-    margin-bottom: 35px;
-    letter-spacing: 3px;
-}
-
-.info {
-    text-align: center;
-    margin-top: 25px;
-    color: #777;
-    line-height: 2;
-}
-
-button {
-    background: #535353;
-    color: white;
-    border: none;
-    padding: 12px 30px;
-    border-radius: 6px;
-    cursor: pointer;
-    font-size: 16px;
-    margin-top: 15px;
-}
-
-button:hover {
-    background: #333;
-}
-
-@media(max-width:600px) {
-    .game-container {
-        margin-top: 50px;
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Google 恐龍遊戲 - T-Rex Runner</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Press+Start+2P&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-page: #f4f4f4;
+      --bg-card: #ffffff;
+      --border-color: #d8d8d8;
+      --text-main: #535353;
+      --text-muted: #7a7a7a;
+      --btn-bg: #f7f7f7;
+      --btn-hover: #eaeaea;
+      --btn-active: #dcdcdc;
+      --shadow-color: rgba(0, 0, 0, 0.08);
     }
-}
-</style>
+
+    body.night-mode {
+      --bg-page: #181818;
+      --bg-card: #202124;
+      --border-color: #3c4043;
+      --text-main: #d8d8d8;
+      --text-muted: #9aa0a6;
+      --btn-bg: #2d2e31;
+      --btn-hover: #3c4043;
+      --btn-active: #4a4d51;
+      --shadow-color: rgba(0, 0, 0, 0.45);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      min-height: 100vh;
+      background-color: var(--bg-page);
+      color: var(--text-main);
+      font-family: "Noto Sans TC", "Press Start 2P", system-ui, -apple-system, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      transition: background-color 0.6s ease, color 0.6s ease;
+      overflow-x: hidden;
+    }
+
+    .app-wrapper {
+      width: 100%;
+      max-width: 820px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* Header Bar */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .title-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .title-group h1 {
+      margin: 0;
+      font-size: clamp(1rem, 2.8vw, 1.35rem);
+      font-weight: 700;
+      letter-spacing: 0.04em;
+    }
+
+    .badge {
+      font-family: "Press Start 2P", monospace;
+      font-size: 0.6rem;
+      padding: 4px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border-color);
+      background: var(--bg-card);
+      color: var(--text-muted);
+      transition: all 0.6s ease;
+    }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .icon-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 12px;
+      font-size: 0.85rem;
+      font-family: inherit;
+      font-weight: 500;
+      color: var(--text-main);
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      cursor: pointer;
+      box-shadow: 0 2px 6px var(--shadow-color);
+      transition: background-color 0.2s, transform 0.1s, border-color 0.6s, color 0.6s;
+    }
+
+    .icon-btn:hover {
+      background: var(--btn-hover);
+    }
+
+    .icon-btn:active {
+      transform: translateY(1px);
+      background: var(--btn-active);
+    }
+
+    /* Game Stage Card */
+    .game-card {
+      position: relative;
+      width: 100%;
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 16px;
+      padding: 16px 14px 12px;
+      box-shadow: 0 10px 28px var(--shadow-color);
+      transition: background-color 0.6s ease, border-color 0.6s ease, box-shadow 0.6s ease;
+      overflow: hidden;
+    }
+
+    .canvas-container {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 3.6 / 1;
+      min-height: 170px;
+      max-height: 260px;
+      overflow: hidden;
+      border-radius: 8px;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+
+    /* Overlay Prompts */
+    .overlay-prompt {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      text-align: center;
+      padding: 12px;
+    }
+
+    .overlay-prompt.hidden {
+      display: none;
+    }
+
+    .prompt-title {
+      font-family: "Press Start 2P", "Noto Sans TC", monospace;
+      font-size: clamp(0.85rem, 2.6vw, 1.15rem);
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      color: var(--text-main);
+      margin-bottom: 10px;
+      text-shadow: 0 1px 0 rgba(255, 255, 255, 0.15);
+    }
+
+    .prompt-sub {
+      font-size: clamp(0.78rem, 2vw, 0.92rem);
+      color: var(--text-muted);
+      background: var(--bg-card);
+      padding: 5px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border-color);
+      opacity: 0.92;
+      transition: background-color 0.6s, border-color 0.6s, color 0.6s;
+    }
+
+    .restart-btn {
+      pointer-events: auto;
+      margin-top: 6px;
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+      border: 2px solid var(--text-main);
+      background: var(--bg-card);
+      color: var(--text-main);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 4px 10px var(--shadow-color);
+      transition: transform 0.15s ease, background-color 0.2s, border-color 0.6s, color 0.6s;
+    }
+
+    .restart-btn:hover {
+      background: var(--btn-hover);
+      transform: scale(1.06);
+    }
+
+    .restart-btn:active {
+      transform: scale(0.95);
+    }
+
+    .restart-label {
+      margin-top: 6px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    /* Instructions Bar */
+    .instructions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px dashed var(--border-color);
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+
+    .keys {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    kbd {
+      font-family: "Press Start 2P", monospace;
+      font-size: 0.62rem;
+      padding: 3px 6px;
+      border-radius: 5px;
+      border: 1px solid var(--border-color);
+      background: var(--btn-bg);
+      color: var(--text-main);
+      box-shadow: 0 1px 0 var(--border-color);
+    }
+
+    /* Mobile Touch Controls */
+    .touch-controls {
+      display: flex;
+      gap: 12px;
+      width: 100%;
+    }
+
+    .touch-btn {
+      flex: 1;
+      height: 58px;
+      border-radius: 14px;
+      border: 1px solid var(--border-color);
+      background: var(--bg-card);
+      color: var(--text-main);
+      font-family: inherit;
+      font-size: 1rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      box-shadow: 0 4px 12px var(--shadow-color);
+      cursor: pointer;
+      touch-action: none;
+      transition: background-color 0.1s, transform 0.08s, border-color 0.6s, color 0.6s;
+    }
+
+    .touch-btn:active,
+    .touch-btn.pressed {
+      background: var(--btn-active);
+      transform: translateY(2px);
+    }
+
+    @media (min-width: 769px) {
+      .touch-controls {
+        display: none;
+      }
+    }
+
+    @media (max-width: 520px) {
+      .app-wrapper {
+        padding: 10px;
+      }
+      .game-card {
+        padding: 10px 8px 10px;
+      }
+      .canvas-container {
+        aspect-ratio: 2.3 / 1;
+      }
+    }
+  </style>
 </head>
-
 <body>
-
-<div class="game-container">
-    <h1>DINO RUN</h1>
-
-    <div class="top">
-        <span>🦖 DINO GAME</span>
-        <span id="score">SCORE: 00000</span>
-        <span id="best">BEST: 00000</span>
+  <div class="app-wrapper">
+    <!-- 頂部標題與控制按鈕 -->
+    <div class="header">
+      <div class="title-group">
+        <h1>🦖 Google 恐龍遊戲</h1>
+        <span class="badge">RETRO PIXEL</span>
+      </div>
+      <div class="toolbar">
+        <button id="themeBtn" class="icon-btn" type="button" aria-label="切換日夜模式" title="切換日夜模式">
+          <span id="themeIcon">🌙</span>
+          <span id="themeText">夜間</span>
+        </button>
+        <button id="muteBtn" class="icon-btn" type="button" aria-label="開關音效" title="開關音效">
+          <span id="muteIcon">🔊</span>
+          <span id="muteText">音效</span>
+        </button>
+      </div>
     </div>
 
-    <canvas id="game" width="960" height="300"></canvas>
+    <!-- 遊戲主舞台 -->
+    <div class="game-card">
+      <div class="canvas-container" id="canvasContainer">
+        <canvas id="gameCanvas"></canvas>
 
-    <div class="info">
-        <p>SPACE / ↑ : 跳躍</p>
-        <p>↓ : 蹲下</p>
-        <button onclick="restart()">重新開始</button>
-        <p id="message">按下 SPACE 開始遊戲！</p>
+        <!-- 開始畫面提示 -->
+        <div id="startOverlay" class="overlay-prompt">
+          <div class="prompt-sub">按空白鍵或點擊開始</div>
+        </div>
+
+        <!-- 遊戲結束提示 -->
+        <div id="gameOverOverlay" class="overlay-prompt hidden">
+          <div class="prompt-title">遊戲結束</div>
+          <button id="restartBtn" class="restart-btn" type="button" aria-label="重新開始">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square" stroke-linejoin="miter">
+              <path d="M21 12a9 9 0 1 1-3-6.7L21 8" />
+              <path d="M21 3v5h-5" />
+            </svg>
+          </button>
+          <div class="restart-label">重新開始</div>
+        </div>
+      </div>
+
+      <!-- 操作說明 -->
+      <div class="instructions">
+        <div class="keys">
+          <span><kbd>Space</kbd> 跳躍 / 開始</span>
+          <span><kbd>Shift</kbd> 蹲下 / 快速下落</span>
+        </div>
+        <div>每 <strong>700</strong> 分自動切換日夜模式</div>
+      </div>
     </div>
-</div>
 
-<script>
-const canvas = document.getElementById("game");
-const ctx = canvas.getContext("2d");
+    <!-- 手機觸控按鈕 -->
+    <div class="touch-controls">
+      <button id="duckTouchBtn" class="touch-btn" type="button">
+        <span>⬇️</span> 蹲下 / 急降
+      </button>
+      <button id="jumpTouchBtn" class="touch-btn" type="button">
+        <span>⬆️</span> 跳躍
+      </button>
+    </div>
+  </div>
 
-const scoreText = document.getElementById("score");
-const bestText = document.getElementById("best");
-const message = document.getElementById("message");
+  <script>
+    (function () {
+      'use strict';
 
-let ground = 245;
-let score = 0;
-let best = Math.floor(Number(localStorage.getItem("dinoBest"))) || 0;
-let speed = 6;
-let playing = false;
-let gameOver = false;
-let frame = 0;
-let nextSpawnFrame = 90;
-let animationId = null;
-let obstacles = [];
-let clouds = [];
+      // ============================================================
+      // 1. 音效合成器 (Web Audio API - 無需外部音檔)
+      // ============================================================
+      const SoundFX = {
+        ctx: null,
+        muted: false,
 
-const dino = {
-    x: 90,
-    y: ground - 48,
-    width: 42,
-    height: 48,
-    velocity: 0,
-    jumping: false,
-    ducking: false
-};
+        init() {
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) {
+              this.ctx = new AudioCtx();
+            }
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+        },
 
-bestText.innerText = "BEST: " + String(best).padStart(5, "0");
+        playTone(freq, endFreq, duration, type = 'square', volume = 0.08, delay = 0) {
+          if (this.muted || !this.ctx) return;
+          try {
+            const now = this.ctx.currentTime + delay;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, now);
+            if (endFreq !== null && endFreq !== freq) {
+              osc.frequency.exponentialRampToValueAtTime(endFreq, now + duration);
+            }
+            gain.gain.setValueAtTime(volume, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
 
-function drawDino() {
-    ctx.fillStyle = "#535353";
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + duration + 0.02);
+          } catch (e) {
+            // 忽略瀏覽器音效限制錯誤
+          }
+        },
 
-    let h = dino.ducking && !dino.jumping ? 27 : 48;
-    let y = dino.jumping ? dino.y : ground - h;
+        jump() {
+          this.init();
+          this.playTone(260, 520, 0.09, 'square', 0.07);
+        },
 
-    // 身體
-    ctx.fillRect(dino.x, y + 12, 34, h - 12);
+        milestone() {
+          this.init();
+          this.playTone(587.33, 587.33, 0.08, 'square', 0.07, 0);
+          this.playTone(880, 880, 0.14, 'square', 0.07, 0.08);
+        },
 
-    // 頭部
-    if (h === 48) {
-        ctx.fillRect(dino.x + 18, y, 28, 25);
-        ctx.fillStyle = "white";
-        ctx.fillRect(dino.x + 37, y + 5, 4, 4);
-        ctx.fillStyle = "#535353";
-        ctx.fillRect(dino.x + 20, y + 25, 7, 5);
-    } else {
-        ctx.fillRect(dino.x + 20, y + 3, 27, 18);
-        ctx.fillStyle = "white";
-        ctx.fillRect(dino.x + 39, y + 7, 4, 4);
-        ctx.fillStyle = "#535353";
-    }
-
-    // 腳（跟隨 y 座標）
-    if (dino.jumping) {
-        ctx.fillRect(dino.x + 7, y + h - 10, 8, 10);
-        ctx.fillRect(dino.x + 25, y + h - 10, 8, 10);
-    } else if (frame % 10 < 5) {
-        ctx.fillRect(dino.x + 7, y + h - 12, 8, 12);
-        ctx.fillRect(dino.x + 25, y + h - 7, 8, 7);
-    } else {
-        ctx.fillRect(dino.x + 7, y + h - 7, 8, 7);
-        ctx.fillRect(dino.x + 25, y + h - 12, 8, 12);
-    }
-
-    // 尾巴
-    ctx.fillRect(dino.x - 10, y + (h === 48 ? 25 : 14), 12, 7);
-}
-
-function drawCactus(x, y, w, h) {
-    ctx.fillStyle = "#535353";
-
-    ctx.fillRect(x + w/3, y, w/3, h);
-
-    ctx.fillRect(x, y + h/3, w/3, 6);
-    ctx.fillRect(x, y + h/3 - 12, 6, 18);
-
-    ctx.fillRect(x + w*2/3, y + h/2, w/3, 6);
-    ctx.fillRect(x + w*2/3 + w/3 - 6, y + h/2 - 12, 6, 18);
-}
-
-function drawBird(x, y) {
-    ctx.fillStyle = "#535353";
-    ctx.fillRect(x, y + 8, 35, 12);
-    ctx.fillRect(x + 24, y, 13, 13);
-    ctx.fillRect(x + 33, y + 5, 10, 4);
-
-    if (frame % 20 < 10) {
-        ctx.fillRect(x + 8, y - 9, 15, 12);
-    } else {
-        ctx.fillRect(x + 8, y + 18, 15, 12);
-    }
-
-    ctx.fillStyle = "white";
-    ctx.fillRect(x + 31, y + 3, 3, 3);
-}
-
-function drawCloud(x, y) {
-    ctx.fillStyle = "#ddd";
-    ctx.beginPath();
-    ctx.arc(x, y, 12, 0, Math.PI * 2);
-    ctx.arc(x + 15, y - 5, 15, 0, Math.PI * 2);
-    ctx.arc(x + 30, y, 12, 0, Math.PI * 2);
-    ctx.fill();
-}
-
-function spawnObstacle() {
-    const bird = Math.random() > 0.72;
-    // 鳥有兩種高度：低空需蹲下閃避，高空可站著通過或跳過
-    const birdHeights = [ground - 55, ground - 85];
-    const birdY = birdHeights[Math.floor(Math.random() * birdHeights.length)];
-
-    obstacles.push({
-        x: canvas.width,
-        y: bird ? birdY : ground - 38,
-        width: bird ? 42 : 30,
-        height: bird ? 25 : 38,
-        bird
-    });
-}
-
-function jump() {
-    if (!playing && !gameOver) {
-        playing = true;
-        message.innerText = "GOOD LUCK!";
-        if (dino.velocity === 0) {
-            dino.velocity = -14;
-            dino.jumping = true;
+        gameOver() {
+          this.init();
+          this.playTone(180, 60, 0.16, 'sawtooth', 0.09, 0);
+          this.playTone(110, 45, 0.2, 'square', 0.08, 0.06);
         }
-        loop();
-        return;
-    }
+      };
 
-    if (playing && !dino.jumping && !dino.ducking) {
-        dino.velocity = -14;
-        dino.jumping = true;
-    }
-}
+      // ============================================================
+      // 2. 遊戲常數與狀態
+      // ============================================================
+      const LOGICAL_WIDTH = 720;
+      const LOGICAL_HEIGHT = 200;
+      const GROUND_Y = 172;
+      const GRAVITY = 2100;
+      const JUMP_VELOCITY = -690;
+      const FAST_FALL_GRAVITY = 4800;
+      const BASE_SPEED = 320;
+      const MAX_SPEED = 680;
+      const STORAGE_KEY = 'google_dino_high_score_zh';
 
-function restart() {
-    if (animationId) {
-        cancelAnimationFrame(animationId);
-        animationId = null;
-    }
-    score = 0;
-    speed = 6;
-    frame = 0;
-    nextSpawnFrame = 90;
-    obstacles = [];
-    clouds = [];
-    dino.y = ground - 48;
-    dino.velocity = 0;
-    dino.jumping = false;
-    dino.ducking = false;
-    playing = true;
-    gameOver = false;
-    message.innerText = "GOOD LUCK!";
-    loop();
-}
+      const GAME_STATE = {
+        IDLE: 'IDLE',
+        PLAYING: 'PLAYING',
+        GAME_OVER: 'GAME_OVER'
+      };
 
-function collision(a, b) {
-    return (
-        a.x + 8 < b.x + b.width - 5 &&
-        a.x + a.width - 8 > b.x + 5 &&
-        a.y + 8 < b.y + b.height &&
-        a.y + a.height - 5 > b.y
-    );
-}
+      // DOM 元素
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d');
+      const canvasContainer = document.getElementById('canvasContainer');
+      const startOverlay = document.getElementById('startOverlay');
+      const gameOverOverlay = document.getElementById('gameOverOverlay');
+      const restartBtn = document.getElementById('restartBtn');
+      const themeBtn = document.getElementById('themeBtn');
+      const themeIcon = document.getElementById('themeIcon');
+      const themeText = document.getElementById('themeText');
+      const muteBtn = document.getElementById('muteBtn');
+      const muteIcon = document.getElementById('muteIcon');
+      const muteText = document.getElementById('muteText');
+      const jumpTouchBtn = document.getElementById('jumpTouchBtn');
+      const duckTouchBtn = document.getElementById('duckTouchBtn');
 
-function endGame() {
-    playing = false;
-    gameOver = true;
+      // 遊戲變數
+      let state = GAME_STATE.IDLE;
+      let score = 0;
+      let highScore = parseInt(localStorage.getItem(STORAGE_KEY) || '0', 10) || 0;
+      let speed = BASE_SPEED;
+      let lastTime = 0;
+      let animTime = 0;
+      let isNight = false;
+      let lastMilestone = 0;
+      let lastNightToggle = 0;
+      let milestoneFlashTimer = 0;
+      let groundOffset = 0;
+      let obstacleTimer = 1.2;
+      let cloudTimer = 0.8;
+      let isDucking = false;
+      let scaleFactor = 1;
 
-    const finalScore = Math.floor(score);
-    if (finalScore > best) {
-        best = finalScore;
-        localStorage.setItem("dinoBest", best);
-    }
+      // 恐龍物件
+      const dino = {
+        x: 56,
+        y: GROUND_Y - 46,
+        w: 44,
+        h: 46,
+        vy: 0,
+        grounded: true,
+        blinkTimer: 2.2,
+        isBlinking: false,
+        runFrame: 0,
+        runTimer: 0
+      };
 
-    bestText.innerText = "BEST: " + String(best).padStart(5, "0");
-    message.innerText = "GAME OVER! 按 SPACE 或重新開始";
-    draw();
-}
+      // 物件池
+      let obstacles = [];
+      let clouds = [];
+      let pebbles = [];
+      let stars = [];
 
-function update() {
-    if (!playing) return;
-
-    frame++;
-    score += 0.15;
-    speed = 6 + Math.min(score / 100, 9);
-
-    scoreText.innerText = "SCORE: " + String(Math.floor(score)).padStart(5, "0");
-    bestText.innerText = "BEST: " + String(best).padStart(5, "0");
-
-    // 重力
-    dino.y += dino.velocity;
-    dino.velocity += 0.7;
-
-    if (dino.y >= ground - 48) {
-        dino.y = ground - 48;
-        dino.velocity = 0;
-        dino.jumping = false;
-    }
-
-    // 穩定隨機間隔產生障礙物
-    if (frame >= nextSpawnFrame) {
-        spawnObstacle();
-        const minGap = Math.max(45, 75 - speed * 2);
-        const maxGap = Math.max(70, 120 - speed * 2);
-        nextSpawnFrame = frame + Math.floor(minGap + Math.random() * (maxGap - minGap));
-    }
-
-    // 障礙物移動與碰撞檢測
-    let player = {
-        x: dino.x,
-        y: dino.ducking && !dino.jumping ? ground - 27 : dino.y,
-        width: dino.width,
-        height: dino.ducking && !dino.jumping ? 27 : 48
-    };
-
-    for (let i = 0; i < obstacles.length; i++) {
-        let o = obstacles[i];
-        o.x -= speed;
-
-        if (collision(player, o)) {
-            endGame();
-            return;
+      // 初始化背景裝飾
+      function initScenery() {
+        pebbles = [];
+        for (let i = 0; i < 28; i++) {
+          pebbles.push({
+            x: Math.random() * LOGICAL_WIDTH,
+            y: GROUND_Y + 5 + Math.random() * 14,
+            w: Math.random() > 0.65 ? 4 : 2,
+            h: 2
+          });
         }
-    }
 
-    obstacles = obstacles.filter(o => o.x > -60);
+        clouds = [
+          { x: 180, y: 42, scale: 0.9 },
+          { x: 460, y: 30, scale: 1.1 },
+          { x: 640, y: 58, scale: 0.8 }
+        ];
 
-    // 雲朵
-    if (frame % 100 === 0) {
-        clouds.push({x: canvas.width, y: 40 + Math.random() * 90});
-    }
+        stars = [];
+        for (let i = 0; i < 18; i++) {
+          stars.push({
+            x: Math.random() * LOGICAL_WIDTH,
+            y: 16 + Math.random() * 75,
+            size: Math.random() > 0.7 ? 3 : 2,
+            phase: Math.random() * Math.PI * 2
+          });
+        }
+      }
 
-    clouds.forEach(c => c.x -= 1.5);
-    clouds = clouds.filter(c => c.x > -60);
-}
+      // 響應式 Canvas 設定
+      function resizeCanvas() {
+        const rect = canvasContainer.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+        canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+        scaleFactor = Math.min(canvas.width / LOGICAL_WIDTH, canvas.height / LOGICAL_HEIGHT);
+      }
 
-function draw() {
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
+      window.addEventListener('resize', resizeCanvas);
 
-    // 地面
-    ctx.strokeStyle = "#535353";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(0, ground);
-    ctx.lineTo(canvas.width, ground);
-    ctx.stroke();
+      // 日夜模式切換
+      function setNightMode(night) {
+        isNight = night;
+        document.body.classList.toggle('night-mode', isNight);
+        themeIcon.textContent = isNight ? '☀️' : '🌙';
+        themeText.textContent = isNight ? '日間' : '夜間';
+      }
 
-    // 地面小石頭
-    ctx.fillStyle = "#aaa";
-    for (let i = 0; i < 20; i++) {
-        let x = (i * 73 - frame * speed) % canvas.width;
-        if (x < 0) x += canvas.width;
-        ctx.fillRect(x, ground + 12, 3, 2);
-    }
+      themeBtn.addEventListener('click', () => {
+        setNightMode(!isNight);
+      });
 
-    clouds.forEach(c => drawCloud(c.x, c.y));
+      muteBtn.addEventListener('click', () => {
+        SoundFX.muted = !SoundFX.muted;
+        muteIcon.textContent = SoundFX.muted ? '🔇' : '🔊';
+        muteText.textContent = SoundFX.muted ? '靜音' : '音效';
+      });
 
-    obstacles.forEach(o => {
-        if (o.bird) drawBird(o.x, o.y);
-        else drawCactus(o.x, o.y, o.width, o.height);
-    });
+      // ============================================================
+      // 3. 像素繪圖工具 (復古 T-Rex, 仙人掌, 翼龍, 雲朵)
+      // ============================================================
+      function getPalette() {
+        if (isNight) {
+          return {
+            bg: '#202124',
+            fg: '#d8d8d8',
+            muted: '#888888',
+            cloud: '#4a4d51',
+            ground: '#b0b3b8'
+          };
+        }
+        return {
+          bg: '#ffffff',
+          fg: '#535353',
+          muted: '#999999',
+          cloud: '#d0d0d0',
+          ground: '#535353'
+        };
+      }
 
-    drawDino();
+      // 繪製恐龍 (站立/奔跑/跳躍/蹲下/遊戲結束)
+      function drawDino(p) {
+        const x = Math.round(dino.x);
+        const y = Math.round(dino.y);
+        ctx.fillStyle = p.fg;
 
-    if (!playing && !gameOver) {
-        ctx.fillStyle = "#888";
-        ctx.font = "20px Arial";
-        ctx.textAlign = "center";
-        ctx.fillText("PRESS SPACE TO START", canvas.width/2, 100);
-    }
+        if (isDucking && dino.grounded && state !== GAME_STATE.GAME_OVER) {
+          // 蹲下姿勢 (扁平長身)
+          const dy = y + 18;
+          // 尾巴
+          ctx.fillRect(x, dy + 6, 6, 8);
+          ctx.fillRect(x + 4, dy + 4, 8, 12);
+          // 身體與背脊
+          ctx.fillRect(x + 10, dy + 2, 26, 16);
+          ctx.fillRect(x + 16, dy, 14, 4);
+          // 頭部向前延伸
+          ctx.fillRect(x + 34, dy - 2, 20, 14);
+          ctx.fillRect(x + 50, dy + 6, 6, 4); // 嘴
+          // 眼睛
+          ctx.fillStyle = p.bg;
+          ctx.fillRect(x + 40, dy + 1, 3, 3);
+          ctx.fillStyle = p.fg;
+          // 小手
+          ctx.fillRect(x + 28, dy + 14, 4, 6);
+          // 交替腳步
+          if (dino.runFrame === 0) {
+            ctx.fillRect(x + 14, dy + 18, 5, 10);
+            ctx.fillRect(x + 24, dy + 18, 5, 6);
+          } else {
+            ctx.fillRect(x + 14, dy + 18, 5, 6);
+            ctx.fillRect(x + 24, dy + 18, 5, 10);
+          }
+          return;
+        }
 
-    if (gameOver) {
-        ctx.fillStyle = "#535353";
-        ctx.font = "bold 32px Arial";
-        ctx.textAlign = "center";
-        ctx.fillText("GAME OVER", canvas.width/2, 110);
-    }
-}
+        // 正常直立 / 跳躍 / 結束姿勢
+        // 頭部
+        ctx.fillRect(x + 20, y, 22, 16);
+        ctx.fillRect(x + 22, y - 2, 18, 2);
+        // 嘴巴缺口
+        ctx.fillStyle = p.bg;
+        ctx.fillRect(x + 34, y + 10, 8, 3);
+        ctx.fillStyle = p.fg;
+        ctx.fillRect(x + 32, y + 13, 8, 3);
 
-function loop() {
-    if (!playing) {
-        draw();
-        return;
-    }
+        // 眼睛
+        if (state === GAME_STATE.GAME_OVER) {
+          // 遊戲結束大眼睛 (X / 空心瞪眼)
+          ctx.fillStyle = p.bg;
+          ctx.fillRect(x + 25, y + 3, 6, 6);
+          ctx.fillStyle = p.fg;
+          ctx.fillRect(x + 26, y + 4, 4, 4);
+          ctx.fillStyle = p.bg;
+          ctx.fillRect(x + 27, y + 5, 2, 2);
+        } else if (state === GAME_STATE.IDLE && dino.isBlinking) {
+          // 待機眨眼
+          ctx.fillStyle = p.bg;
+          ctx.fillRect(x + 25, y + 5, 5, 2);
+        } else {
+          ctx.fillStyle = p.bg;
+          ctx.fillRect(x + 26, y + 3, 4, 4);
+        }
 
-    update();
-    draw();
+        ctx.fillStyle = p.fg;
+        // 脖子與身體
+        ctx.fillRect(x + 14, y + 14, 18, 12);
+        ctx.fillRect(x + 8, y + 18, 22, 16);
+        ctx.fillRect(x + 12, y + 32, 16, 4);
+        // 尾巴
+        ctx.fillRect(x + 4, y + 20, 6, 10);
+        ctx.fillRect(x, y + 16, 5, 10);
+        // 手臂
+        ctx.fillRect(x + 30, y + 22, 6, 3);
+        ctx.fillRect(x + 34, y + 24, 3, 4);
 
-    if (playing) {
-        animationId = requestAnimationFrame(loop);
-    }
-}
+        // 雙腳
+        if (!dino.grounded || state === GAME_STATE.IDLE || state === GAME_STATE.GAME_OVER) {
+          ctx.fillRect(x + 12, y + 36, 5, 10);
+          ctx.fillRect(x + 12, y + 44, 8, 2);
+          ctx.fillRect(x + 22, y + 36, 5, 10);
+          ctx.fillRect(x + 22, y + 44, 8, 2);
+        } else if (dino.runFrame === 0) {
+          ctx.fillRect(x + 12, y + 36, 5, 10);
+          ctx.fillRect(x + 12, y + 44, 8, 2);
+          ctx.fillRect(x + 22, y + 36, 5, 5);
+        } else {
+          ctx.fillRect(x + 12, y + 36, 5, 5);
+          ctx.fillRect(x + 22, y + 36, 5, 10);
+          ctx.fillRect(x + 22, y + 44, 8, 2);
+        }
+      }
 
-document.addEventListener("keydown", e => {
-    if (["Space", "ArrowUp", "ArrowDown"].includes(e.code)) {
+      // 繪製單一仙人掌
+      function drawSingleCactus(x, bottomY, w, h, p) {
+        ctx.fillStyle = p.fg;
+        const trunkW = Math.max(6, Math.round(w * 0.42));
+        const trunkX = Math.round(x + (w - trunkW) / 2);
+        const topY = Math.round(bottomY - h);
+
+        // 主幹
+        ctx.fillRect(trunkX, topY, trunkW, h);
+        // 左側分支
+        const leftArmH = Math.round(h * 0.42);
+        ctx.fillRect(x, topY + Math.round(h * 0.25), trunkX - x + 2, 5);
+        ctx.fillRect(x, topY + Math.round(h * 0.25) - Math.round(leftArmH * 0.45), 5, Math.round(leftArmH * 0.45) + 5);
+        // 右側分支
+        const rightX = trunkX + trunkW;
+        const rightW = (x + w) - rightX;
+        if (rightW > 3) {
+          ctx.fillRect(rightX - 1, topY + Math.round(h * 0.35), rightW + 1, 5);
+          ctx.fillRect(x + w - 5, topY + Math.round(h * 0.16), 5, Math.round(h * 0.19) + 5);
+        }
+      }
+
+      // 繪製障礙物
+      function drawObstacle(obs, p) {
+        if (obs.type === 'cactus') {
+          const count = obs.count || 1;
+          const unitW = obs.unitW;
+          for (let i = 0; i < count; i++) {
+            const ox = obs.x + i * (unitW + 4);
+            const oh = i % 2 === 0 ? obs.h : Math.round(obs.h * 0.85);
+            drawSingleCactus(ox, GROUND_Y, unitW, oh, p);
+          }
+        } else if (obs.type === 'ptero') {
+          // 翼龍像素繪製
+          const x = Math.round(obs.x);
+          const y = Math.round(obs.y);
+          const flap = Math.floor(animTime * 8) % 2 === 0;
+          ctx.fillStyle = p.fg;
+
+          // 頭部與鳥喙
+          ctx.fillRect(x, y + 6, 10, 4);
+          ctx.fillRect(x + 6, y + 2, 10, 8);
+          // 身體與尾羽
+          ctx.fillRect(x + 14, y + 6, 18, 8);
+          ctx.fillRect(x + 30, y + 8, 8, 4);
+          // 翅膀
+          if (flap) {
+            ctx.fillRect(x + 14, y - 6, 6, 12);
+            ctx.fillRect(x + 18, y - 10, 6, 8);
+          } else {
+            ctx.fillRect(x + 14, y + 12, 6, 10);
+            ctx.fillRect(x + 18, y + 18, 6, 6);
+          }
+        }
+      }
+
+      // 繪製雲朵
+      function drawCloud(cloud, p) {
+        const x = Math.round(cloud.x);
+        const y = Math.round(cloud.y);
+        const s = cloud.scale;
+        ctx.fillStyle = p.cloud;
+        ctx.fillRect(x, y + 6 * s, 38 * s, 6 * s);
+        ctx.fillRect(x + 6 * s, y + 2 * s, 24 * s, 6 * s);
+        ctx.fillRect(x + 12 * s, y - 2 * s, 12 * s, 4 * s);
+      }
+
+      // 繪製月亮與星星 (夜間模式)
+      function drawNightSky(p) {
+        if (!isNight) return;
+        // 星星
+        ctx.fillStyle = p.muted;
+        for (const st of stars) {
+          const twinkle = 0.4 + 0.6 * Math.abs(Math.sin(animTime * 2 + st.phase));
+          ctx.globalAlpha = twinkle;
+          ctx.fillRect(Math.round(st.x), Math.round(st.y), st.size, st.size);
+        }
+        ctx.globalAlpha = 1;
+
+        // 彎月
+        const mx = LOGICAL_WIDTH - 165;
+        const my = 46;
+        ctx.fillStyle = p.fg;
+        ctx.beginPath();
+        ctx.arc(mx, my, 12, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = p.bg;
+        ctx.beginPath();
+        ctx.arc(mx + 6, my - 2, 11, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 繪製地面與小石子
+      function drawGround(p) {
+        ctx.fillStyle = p.ground;
+        ctx.fillRect(0, GROUND_Y, LOGICAL_WIDTH, 2);
+        for (const pb of pebbles) {
+          ctx.fillRect(Math.round(pb.x), Math.round(pb.y), pb.w, pb.h);
+        }
+      }
+
+      // 繪製分數面板 (HI + 當前分數)
+      function drawScore(p) {
+        ctx.font = 'bold 14px "Press Start 2P", monospace';
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'top';
+
+        const hiStr = String(highScore).padStart(5, '0');
+        const scoreStr = String(Math.floor(score)).padStart(5, '0');
+
+        // 最高分
+        ctx.fillStyle = p.muted;
+        ctx.fillText(`HI ${hiStr}`, LOGICAL_WIDTH - 104, 16);
+
+        // 當前分數 (每100分閃爍效果)
+        const shouldHide = milestoneFlashTimer > 0 && Math.floor(milestoneFlashTimer * 8) % 2 === 0;
+        if (!shouldHide) {
+          ctx.fillStyle = p.fg;
+          ctx.fillText(scoreStr, LOGICAL_WIDTH - 16, 16);
+        }
+      }
+
+      // ============================================================
+      // 4. 遊戲控制與邏輯
+      // ============================================================
+      function startGame() {
+        SoundFX.init();
+        state = GAME_STATE.PLAYING;
+        score = 0;
+        speed = BASE_SPEED;
+        lastMilestone = 0;
+        lastNightToggle = 0;
+        milestoneFlashTimer = 0;
+        obstacleTimer = 1.0;
+        obstacles = [];
+        isDucking = false;
+        dino.y = GROUND_Y - dino.h;
+        dino.vy = 0;
+        dino.grounded = true;
+        startOverlay.classList.add('hidden');
+        gameOverOverlay.classList.add('hidden');
+        jump();
+      }
+
+      function resetToPlay() {
+        startGame();
+      }
+
+      function jump() {
+        if (state === GAME_STATE.IDLE) {
+          startGame();
+          return;
+        }
+        if (state === GAME_STATE.GAME_OVER) {
+          resetToPlay();
+          return;
+        }
+        if (dino.grounded) {
+          dino.vy = JUMP_VELOCITY;
+          dino.grounded = false;
+          SoundFX.jump();
+        }
+      }
+
+      function setDuck(active) {
+        isDucking = active;
+      }
+
+      function spawnObstacle() {
+        const allowPtero = score >= 300;
+        const r = Math.random();
+
+        if (allowPtero && r > 0.72) {
+          // 生成翼龍 (三種高度：低/中/高)
+          const heights = [GROUND_Y - 26, GROUND_Y - 48, GROUND_Y - 72];
+          const hy = heights[Math.floor(Math.random() * heights.length)];
+          obstacles.push({
+            type: 'ptero',
+            x: LOGICAL_WIDTH + 20,
+            y: hy,
+            w: 38,
+            h: 20
+          });
+        } else {
+          // 生成仙人掌 (單株、雙株、三株)
+          const isLarge = Math.random() > 0.45;
+          const unitW = isLarge ? 18 : 14;
+          const h = isLarge ? 42 : 30;
+          let count = 1;
+          if (score > 150 && Math.random() > 0.45) count = 2;
+          if (score > 450 && Math.random() > 0.65) count = 3;
+          const totalW = count * unitW + (count - 1) * 4;
+          obstacles.push({
+            type: 'cactus',
+            x: LOGICAL_WIDTH + 20,
+            y: GROUND_Y - h,
+            w: totalW,
+            h,
+            unitW,
+            count
+          });
+        }
+
+        // 依速度動態調整下一個障礙物間隔
+        const minGap = Math.max(0.55, 1.35 - (speed - BASE_SPEED) / 600);
+        const maxGap = minGap + 0.85;
+        obstacleTimer = minGap + Math.random() * (maxGap - minGap);
+      }
+
+      function checkCollision() {
+        // 寬容判定箱 (Forgiving Hitboxes)
+        const dinoBox = isDucking && dino.grounded
+          ? { x: dino.x + 8, y: dino.y + 22, w: 40, h: 20 }
+          : { x: dino.x + 10, y: dino.y + 8, w: 24, h: 32 };
+
+        for (const obs of obstacles) {
+          const obsBox = obs.type === 'ptero'
+            ? { x: obs.x + 6, y: obs.y + 4, w: obs.w - 12, h: obs.h - 6 }
+            : { x: obs.x + 4, y: obs.y + 6, w: obs.w - 8, h: obs.h - 6 };
+
+          if (
+            dinoBox.x < obsBox.x + obsBox.w &&
+            dinoBox.x + dinoBox.w > obsBox.x &&
+            dinoBox.y < obsBox.y + obsBox.h &&
+            dinoBox.y + dinoBox.h > obsBox.y
+          ) {
+            return true;
+          }
+        }
+        return false;
+      }
+
+      function triggerGameOver() {
+        state = GAME_STATE.GAME_OVER;
+        SoundFX.gameOver();
+        if (Math.floor(score) > highScore) {
+          highScore = Math.floor(score);
+          localStorage.setItem(STORAGE_KEY, String(highScore));
+        }
+        gameOverOverlay.classList.remove('hidden');
+      }
+
+      // ============================================================
+      // 5. 主更新與渲染迴圈
+      // ============================================================
+      function update(dt) {
+        animTime += dt;
+
+        // 待機狀態：眨眼動畫
+        if (state === GAME_STATE.IDLE) {
+          dino.blinkTimer -= dt;
+          if (dino.blinkTimer <= 0) {
+            dino.isBlinking = !dino.isBlinking;
+            dino.blinkTimer = dino.isBlinking ? 0.14 : 2.2 + Math.random() * 1.8;
+          }
+          // 雲朵緩慢飄動
+          for (const c of clouds) {
+            c.x -= 18 * dt;
+            if (c.x < -60) c.x = LOGICAL_WIDTH + 40;
+          }
+          return;
+        }
+
+        if (state === GAME_STATE.GAME_OVER) {
+          return;
+        }
+
+        // 進行中狀態
+        // 1. 速度與分數成長
+        speed = Math.min(MAX_SPEED, speed + 12 * dt);
+        score += (speed / 30) * dt;
+
+        // 2. 每 100 分里程碑音效與閃爍
+        const currentMilestone = Math.floor(score / 100) * 100;
+        if (currentMilestone >= 100 && currentMilestone > lastMilestone) {
+          lastMilestone = currentMilestone;
+          milestoneFlashTimer = 1.0;
+          SoundFX.milestone();
+        }
+        if (milestoneFlashTimer > 0) {
+          milestoneFlashTimer -= dt;
+        }
+
+        // 3. 每 700 分自動切換日夜模式
+        const nightBlock = Math.floor(score / 700);
+        if (nightBlock > lastNightToggle) {
+          lastNightToggle = nightBlock;
+          setNightMode(!isNight);
+        }
+
+        // 4. 恐龍物理運動 (跳躍與快速下落)
+        if (!dino.grounded) {
+          const g = isDucking ? FAST_FALL_GRAVITY : GRAVITY;
+          dino.vy += g * dt;
+          dino.y += dino.vy * dt;
+          if (dino.y >= GROUND_Y - dino.h) {
+            dino.y = GROUND_Y - dino.h;
+            dino.vy = 0;
+            dino.grounded = true;
+          }
+        } else {
+          // 奔跑雙腳動畫
+          dino.runTimer += dt * (speed / BASE_SPEED);
+          if (dino.runTimer >= 0.085) {
+            dino.runTimer = 0;
+            dino.runFrame = 1 - dino.runFrame;
+          }
+        }
+
+        // 5. 滾動地面小石子與雲朵
+        for (const pb of pebbles) {
+          pb.x -= speed * dt;
+          if (pb.x < -10) {
+            pb.x = LOGICAL_WIDTH + Math.random() * 60;
+          }
+        }
+        for (const c of clouds) {
+          c.x -= speed * 0.12 * dt;
+          if (c.x < -60) {
+            c.x = LOGICAL_WIDTH + 30 + Math.random() * 120;
+            c.y = 24 + Math.random() * 48;
+          }
+        }
+
+        // 6. 障礙物生成與移動
+        obstacleTimer -= dt;
+        if (obstacleTimer <= 0) {
+          spawnObstacle();
+        }
+        for (let i = obstacles.length - 1; i >= 0; i--) {
+          const obs = obstacles[i];
+          const extraSpeed = obs.type === 'ptero' ? 35 : 0;
+          obs.x -= (speed + extraSpeed) * dt;
+          if (obs.x + obs.w < -40) {
+            obstacles.splice(i, 1);
+          }
+        }
+
+        // 7. 碰撞偵測
+        if (checkCollision()) {
+          triggerGameOver();
+        }
+      }
+
+      function render() {
+        const p = getPalette();
+
+        ctx.save();
+        ctx.fillStyle = p.bg;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        // 置中縮放邏輯座標系統
+        const offsetX = (canvas.width - LOGICAL_WIDTH * scaleFactor) / 2;
+        const offsetY = (canvas.height - LOGICAL_HEIGHT * scaleFactor) / 2;
+        ctx.translate(offsetX, offsetY);
+        ctx.scale(scaleFactor, scaleFactor);
+
+        drawNightSky(p);
+        for (const c of clouds) {
+          drawCloud(c, p);
+        }
+        drawGround(p);
+        for (const obs of obstacles) {
+          drawObstacle(obs, p);
+        }
+        drawDino(p);
+        drawScore(p);
+
+        ctx.restore();
+      }
+
+      function loop(timestamp) {
+        if (!lastTime) lastTime = timestamp;
+        const dt = Math.min((timestamp - lastTime) / 1000, 0.05);
+        lastTime = timestamp;
+
+        update(dt);
+        render();
+        requestAnimationFrame(loop);
+      }
+
+      // ============================================================
+      // 6. 輸入事件監聽 (鍵盤 / 滑鼠 / 手機觸控)
+      // ============================================================
+      window.addEventListener('keydown', (e) => {
+        if (e.code === 'Space') {
+          e.preventDefault();
+          jump();
+        } else if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+          e.preventDefault();
+          setDuck(true);
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+          setDuck(false);
+        }
+      });
+
+      canvasContainer.addEventListener('pointerdown', (e) => {
+        // 避免點擊到重新開始按鈕時重複觸發
+        if (e.target.closest('#restartBtn')) return;
+        jump();
+      });
+
+      restartBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        resetToPlay();
+      });
+
+      // 手機觸控按鈕
+      jumpTouchBtn.addEventListener('pointerdown', (e) => {
         e.preventDefault();
-    }
+        jumpTouchBtn.classList.add('pressed');
+        jump();
+      });
+      jumpTouchBtn.addEventListener('pointerup', () => jumpTouchBtn.classList.remove('pressed'));
+      jumpTouchBtn.addEventListener('pointercancel', () => jumpTouchBtn.classList.remove('pressed'));
 
-    if (e.code === "Space" || e.code === "ArrowUp") {
-        if (gameOver) restart();
-        else jump();
-    }
+      duckTouchBtn.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        duckTouchBtn.classList.add('pressed');
+        setDuck(true);
+      });
+      duckTouchBtn.addEventListener('pointerup', () => {
+        duckTouchBtn.classList.remove('pressed');
+        setDuck(false);
+      });
+      duckTouchBtn.addEventListener('pointercancel', () => {
+        duckTouchBtn.classList.remove('pressed');
+        setDuck(false);
+      });
 
-    if (e.code === "ArrowDown" && playing) {
-        dino.ducking = true;
-    }
-});
-
-document.addEventListener("keyup", e => {
-    if (e.code === "ArrowDown") {
-        dino.ducking = false;
-    }
-});
-
-canvas.addEventListener("pointerdown", () => {
-    if (gameOver) restart();
-    else jump();
-});
-
-draw();
-</script>
-
+      // 啟動遊戲
+      initScenery();
+      resizeCanvas();
+      requestAnimationFrame(loop);
+    })();
+  </script>
 </body>
 </html>
