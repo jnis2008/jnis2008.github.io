@@ -100,6 +100,34 @@
       display: flex;
       align-items: center;
       gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .volume-control {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      box-shadow: 0 2px 6px var(--shadow-color);
+      transition: background-color 0.6s, border-color 0.6s, color 0.6s;
+    }
+
+    .volume-slider {
+      width: 90px;
+      height: 5px;
+      cursor: pointer;
+      accent-color: var(--text-main);
+    }
+
+    .volume-value {
+      font-family: "Press Start 2P", monospace;
+      font-size: 0.58rem;
+      min-width: 34px;
+      text-align: right;
+      color: var(--text-muted);
     }
 
     .icon-btn {
@@ -326,6 +354,10 @@
         <span class="badge">RETRO PIXEL</span>
       </div>
       <div class="toolbar">
+        <div class="volume-control" title="調整音量">
+          <input id="volumeSlider" class="volume-slider" type="range" min="0" max="100" value="80" aria-label="音量大小" />
+          <span id="volumeValue" class="volume-value">80%</span>
+        </div>
         <button id="muteBtn" class="icon-btn" type="button" aria-label="開關音效" title="開關音效">
           <span id="muteIcon">🔊</span>
           <span id="muteText">音效</span>
@@ -387,6 +419,7 @@
       const SoundFX = {
         ctx: null,
         muted: false,
+        volume: 0.8,
 
         init() {
           if (!this.ctx) {
@@ -411,7 +444,7 @@
             if (endFreq !== null && endFreq !== freq) {
               osc.frequency.exponentialRampToValueAtTime(endFreq, now + duration);
             }
-            gain.gain.setValueAtTime(volume, now);
+            gain.gain.setValueAtTime(volume * this.volume, now);
             gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
 
             osc.connect(gain);
@@ -452,7 +485,7 @@
               // 優先嘗試播放同資料夾的 G4.mp3（Audio 物件可真正多軌重疊）
               try {
                 const audio = new Audio('./G4.mp3');
-                audio.volume = Math.max(0.55, 1.0 - i * 0.12);
+                audio.volume = Math.max(0.05, Math.min(1, this.volume * (1.0 - i * 0.12)));
                 audio.play().catch(() => {
                   // 若找不到 G4.mp3 或無法播放，自動退回瀏覽器語音
                   this.speakGoAway(i);
@@ -472,7 +505,7 @@
             utter.lang = 'zh-TW';
             utter.rate = 1.45 + index * 0.08;
             utter.pitch = 1.1 - index * 0.08;
-            utter.volume = 1.0;
+            utter.volume = this.volume;
             window.speechSynthesis.speak(utter);
           } catch (e) {
             // 忽略語音合成不支援或限制錯誤
@@ -520,6 +553,8 @@
       const muteBtn = document.getElementById('muteBtn');
       const muteIcon = document.getElementById('muteIcon');
       const muteText = document.getElementById('muteText');
+      const volumeSlider = document.getElementById('volumeSlider');
+      const volumeValue = document.getElementById('volumeValue');
       const jumpTouchBtn = document.getElementById('jumpTouchBtn');
       const duckTouchBtn = document.getElementById('duckTouchBtn');
 
@@ -630,7 +665,7 @@
         document.body.classList.toggle('night-mode', isNight);
       }
 
-      // 取得目前日夜配色
+      // 取得日夜配色
       function getPalette() {
         if (isNight) {
           return {
@@ -650,15 +685,39 @@
         };
       }
 
+      // 音量滑桿控制
+      function updateVolumeUI() {
+        const pct = Math.round(SoundFX.volume * 100);
+        volumeValue.textContent = `${pct}%`;
+        volumeSlider.value = String(pct);
+        const effectivelyMuted = SoundFX.muted || pct === 0;
+        muteIcon.textContent = effectivelyMuted ? '🔇' : '🔊';
+        muteText.textContent = effectivelyMuted ? '靜音' : '音效';
+      }
+
+      volumeSlider.addEventListener('input', (e) => {
+        const val = Number(e.target.value);
+        SoundFX.volume = val / 100;
+        if (val > 0 && SoundFX.muted) {
+          SoundFX.muted = false;
+        } else if (val === 0) {
+          SoundFX.muted = true;
+          SoundFX.stopSpeech();
+        }
+        updateVolumeUI();
+      });
+
       // 靜音按鈕切換
       muteBtn.addEventListener('click', () => {
         SoundFX.muted = !SoundFX.muted;
         if (SoundFX.muted) {
           SoundFX.stopSpeech();
+        } else if (SoundFX.volume === 0) {
+          SoundFX.volume = 0.8;
         }
-        muteIcon.textContent = SoundFX.muted ? '🔇' : '🔊';
-        muteText.textContent = SoundFX.muted ? '靜音' : '音效';
+        updateVolumeUI();
       });
+      updateVolumeUI();
 
       // 繪製恐龍 / 自訂角色 (站立/奔跑/跳躍/蹲下/遊戲結束)
       function drawDino(p) {
