@@ -420,6 +420,8 @@
         ctx: null,
         muted: false,
         volume: 0.8,
+        activeAudios: new Set(),
+        goAwayTimers: [],
 
         init() {
           if (!this.ctx) {
@@ -479,14 +481,16 @@
           const overlapDelayMs = 160; // 每個重疊障礙物的聲音間隔 (毫秒)
 
           for (let i = 0; i < total; i++) {
-            setTimeout(() => {
+            const timerId = setTimeout(() => {
               if (this.muted) return;
 
               // 優先嘗試播放同資料夾的 G4.mp3（Audio 物件可真正多軌重疊）
               try {
                 const audio = new Audio('./G4.mp3');
                 audio.volume = Math.max(0.05, Math.min(1, this.volume * (1.0 - i * 0.12)));
+                this.trackAudio(audio);
                 audio.play().catch(() => {
+                  this.activeAudios.delete(audio);
                   // 若找不到 G4.mp3 或無法播放，自動退回瀏覽器語音
                   this.speakGoAway(i);
                 });
@@ -494,7 +498,35 @@
                 this.speakGoAway(i);
               }
             }, i * overlapDelayMs);
+            this.goAwayTimers.push(timerId);
           }
+        },
+
+        trackAudio(audio) {
+          this.activeAudios.add(audio);
+          const cleanup = () => this.activeAudios.delete(audio);
+          audio.addEventListener('ended', cleanup, { once: true });
+          audio.addEventListener('error', cleanup, { once: true });
+        },
+
+        stopAllAudio() {
+          // 清除尚未執行的延遲播放排程
+          for (const id of this.goAwayTimers) {
+            clearTimeout(id);
+          }
+          this.goAwayTimers = [];
+
+          // 暫停並歸零所有播放中的 Audio 物件
+          for (const audio of this.activeAudios) {
+            try {
+              audio.pause();
+              audio.currentTime = 0;
+            } catch (e) {}
+          }
+          this.activeAudios.clear();
+
+          // 停止瀏覽器語音合成
+          this.stopSpeech();
         },
 
         speakGoAway(index = 0) {
@@ -528,8 +560,29 @@
           try {
             const audio = new Audio(file);
             audio.volume = Math.max(0.05, Math.min(1, this.volume));
+            this.trackAudio(audio);
             audio.play().catch(() => {
+              this.activeAudios.delete(audio);
               console.warn(`找不到鳥的音檔: ${file}，請確認與 index.html 在同一個資料夾`);
+            });
+          } catch (e) {
+            // 忽略瀏覽器音效限制錯誤
+          }
+        },
+
+        playDeathSound(type) {
+          // 先中斷所有正在播放的音訊
+          this.stopAllAudio();
+          if (this.muted) return;
+
+          const file = type === 'ptero' ? './ciandead.mp3' : './G4dead.mp3';
+          try {
+            const audio = new Audio(file);
+            audio.volume = Math.max(0.05, Math.min(1, this.volume));
+            this.trackAudio(audio);
+            audio.play().catch(() => {
+              this.activeAudios.delete(audio);
+              console.warn(`找不到死亡音檔: ${file}，請確認與 index.html 在同一個資料夾`);
             });
           } catch (e) {
             // 忽略瀏覽器音效限制錯誤
@@ -718,7 +771,7 @@
           SoundFX.muted = false;
         } else if (val === 0) {
           SoundFX.muted = true;
-          SoundFX.stopSpeech();
+          SoundFX.stopAllAudio();
         }
         updateVolumeUI();
       });
@@ -727,7 +780,7 @@
       muteBtn.addEventListener('click', () => {
         SoundFX.muted = !SoundFX.muted;
         if (SoundFX.muted) {
-          SoundFX.stopSpeech();
+          SoundFX.stopAllAudio();
         } else if (SoundFX.volume === 0) {
           SoundFX.volume = 0.8;
         }
@@ -1005,27 +1058,35 @@
       // ============================================================
       function startGame() {
         SoundFX.init();
-        SoundFX.stopSpeech();
-        state = GAME_STATE.PLAYING;
-        score = 0;
-        speed = BASE_SPEED;
-        lastMilestone = 0;
-        lastNightToggle = 0;
-        milestoneFlashTimer = 0;
-        obstacleTimer = 1.0;
-        obstacles = [];
+        SoundFX.stopAllAudio();
         SoundFX.birdToggle = 0;
-        isDucking = false;
-        dino.y = GROUND_Y - dino.h;
-        dino.vy = 0;
-        dino.grounded = true;
+        state = GAME_STATE.PLAYING;
         startOverlay.classList.add('hidden');
         gameOverOverlay.classList.add('hidden');
         jump();
       }
 
       function resetToPlay() {
-        startGame();
+        SoundFX.init();
+        SoundFX.stopAllAudio();
+        SoundFX.birdToggle = 0;
+        state = GAME_STATE.PLAYING;
+        score = 0;
+        speed = BASE_SPEED;
+        lastMilestone = 0;
+        lastNightToggle = 0;
+        milestoneFlashTimer = 0;
+        setNightMode(false);
+        obstacles = [];
+        obstacleTimer = 1.1;
+        isDucking = false;
+        dino.y = GROUND_Y - dino.h;
+        dino.vy = 0;
+        dino.grounded = true;
+        dino.runFrame = 0;
+        dino.runTimer = 0;
+        startOverlay.classList.add('hidden');
+        gameOverOverlay.classList.add('hidden');
       }
 
       function jump() {
@@ -1049,48 +1110,42 @@
       }
 
       function spawnObstacle() {
-        const allowPtero = score >= 300;
-        const r = Math.random();
+        const canSpawnPtero = score >= 300;
+        const spawnPtero = canSpawnPtero && Math.random() < 0.28;
 
-        if (allowPtero && r > 0.72) {
-          // 生成翼龍 (三種高度：低/中/高)
-          const heights = [GROUND_Y - 26, GROUND_Y - 48, GROUND_Y - 72];
-          const hy = heights[Math.floor(Math.random() * heights.length)];
+        if (spawnPtero) {
+          const heights = [GROUND_Y - 32, GROUND_Y - 56, GROUND_Y - 82];
+          const py = heights[Math.floor(Math.random() * heights.length)];
           obstacles.push({
             type: 'ptero',
             x: LOGICAL_WIDTH + 20,
-            y: hy,
+            y: py,
             w: 38,
-            h: 20,
+            h: 22,
             warned: false
           });
         } else {
-          // 生成仙人掌 (單株、雙株、三株)
-          const isLarge = Math.random() > 0.45;
-          const unitW = isLarge ? 18 : 14;
-          const h = isLarge ? 42 : 30;
-          let count = 1;
-          if (score > 150 && Math.random() > 0.45) count = 2;
-          if (score > 450 && Math.random() > 0.65) count = 3;
+          const isTall = Math.random() > 0.45;
+          const count = score > 120 ? (Math.random() < 0.35 ? 3 : Math.random() < 0.65 ? 2 : 1) : (Math.random() < 0.45 ? 2 : 1);
+          const unitW = isTall ? 20 : 16;
+          const h = isTall ? 44 : 32;
           const totalW = count * unitW + (count - 1) * 4;
           obstacles.push({
             type: 'cactus',
+            count,
+            unitW,
             x: LOGICAL_WIDTH + 20,
             y: GROUND_Y - h,
             w: totalW,
             h,
-            unitW,
-            count,
             warned: false
           });
         }
 
-        // 依目前速度動態計算安全生成間距（正版邏輯：寬度與速度成正比 + 基礎反應時間，避免高速無解重疊）
-        const speedRatio = speed / BASE_SPEED;
-        const minSafeDistance = Math.max(200, 175 * speedRatio + 40);
-        const maxSafeDistance = minSafeDistance + 220 + Math.random() * 120;
-        const targetDistance = minSafeDistance + Math.random() * (maxSafeDistance - minSafeDistance);
-        obstacleTimer = targetDistance / speed;
+        // 依當前速度計算安全且貼近正版節奏的障礙物間距
+        const minGap = 0.62 + (BASE_SPEED / speed) * 0.48;
+        const maxGap = minGap + 0.72;
+        obstacleTimer = minGap + Math.random() * (maxGap - minGap);
       }
 
       function checkCollision() {
@@ -1110,15 +1165,15 @@
             dinoBox.y < obsBox.y + obsBox.h &&
             dinoBox.y + dinoBox.h > obsBox.y
           ) {
-            return true;
+            return obs.type;
           }
         }
-        return false;
+        return null;
       }
 
-      function triggerGameOver() {
+      function triggerGameOver(hitType) {
         state = GAME_STATE.GAME_OVER;
-        SoundFX.gameOver();
+        SoundFX.playDeathSound(hitType);
         if (Math.floor(score) > highScore) {
           highScore = Math.floor(score);
           localStorage.setItem(STORAGE_KEY, String(highScore));
@@ -1238,8 +1293,9 @@
         }
 
         // 7. 碰撞偵測
-        if (checkCollision()) {
-          triggerGameOver();
+        const hitType = checkCollision();
+        if (hitType) {
+          triggerGameOver(hitType);
         }
       }
 
