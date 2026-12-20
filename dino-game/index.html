@@ -326,10 +326,6 @@
         <span class="badge">RETRO PIXEL</span>
       </div>
       <div class="toolbar">
-        <button id="themeBtn" class="icon-btn" type="button" aria-label="切換日夜模式" title="切換日夜模式">
-          <span id="themeIcon">🌙</span>
-          <span id="themeText">夜間</span>
-        </button>
         <button id="muteBtn" class="icon-btn" type="button" aria-label="開關音效" title="開關音效">
           <span id="muteIcon">🔊</span>
           <span id="muteText">音效</span>
@@ -454,8 +450,11 @@
       const GRAVITY = 2100;
       const JUMP_VELOCITY = -690;
       const FAST_FALL_GRAVITY = 4800;
-      const BASE_SPEED = 320;
-      const MAX_SPEED = 680;
+      // 正版 Google Chrome Dino 速度比例：起始速度 6、最高速度 13（換算為 60fps 的邏輯像素/秒）
+      const SPEED_UNIT = 60;
+      const BASE_SPEED = 6 * SPEED_UNIT;     // 360 px/s
+      const MAX_SPEED = 13 * SPEED_UNIT;     // 780 px/s (約起始速度的 2.17 倍)
+      const ACCELERATION = 0.001 * SPEED_UNIT * 60; // 每秒穩定加速 (等效正版每幀 +0.001)
       const STORAGE_KEY = 'google_dino_high_score_zh';
 
       const GAME_STATE = {
@@ -471,14 +470,22 @@
       const startOverlay = document.getElementById('startOverlay');
       const gameOverOverlay = document.getElementById('gameOverOverlay');
       const restartBtn = document.getElementById('restartBtn');
-      const themeBtn = document.getElementById('themeBtn');
-      const themeIcon = document.getElementById('themeIcon');
-      const themeText = document.getElementById('themeText');
       const muteBtn = document.getElementById('muteBtn');
       const muteIcon = document.getElementById('muteIcon');
       const muteText = document.getElementById('muteText');
       const jumpTouchBtn = document.getElementById('jumpTouchBtn');
       const duckTouchBtn = document.getElementById('duckTouchBtn');
+
+      // 直接載入 zxcc.png 作為角色圖片
+      const playerImg = new Image();
+      let playerImgLoaded = false;
+      playerImg.onload = () => {
+        playerImgLoaded = true;
+      };
+      playerImg.onerror = () => {
+        playerImgLoaded = false;
+      };
+      playerImg.src = 'zxcc.png';
 
       // 遊戲變數
       let state = GAME_STATE.IDLE;
@@ -557,50 +564,84 @@
 
       window.addEventListener('resize', resizeCanvas);
 
-      // 日夜模式切換
+      // 日夜模式切換（每 700 分自動觸發）
       function setNightMode(night) {
         isNight = night;
         document.body.classList.toggle('night-mode', isNight);
-        themeIcon.textContent = isNight ? '☀️' : '🌙';
-        themeText.textContent = isNight ? '日間' : '夜間';
       }
 
-      themeBtn.addEventListener('click', () => {
-        setNightMode(!isNight);
-      });
+      // 取得目前日夜配色
+      function getPalette() {
+        if (isNight) {
+          return {
+            bg: '#202124',
+            fg: '#d8d8d8',
+            muted: '#9aa0a6',
+            ground: '#5f6368',
+            cloud: '#3c4043'
+          };
+        }
+        return {
+          bg: '#ffffff',
+          fg: '#535353',
+          muted: '#7a7a7a',
+          ground: '#535353',
+          cloud: '#dcdcdc'
+        };
+      }
 
+      // 靜音按鈕切換
       muteBtn.addEventListener('click', () => {
         SoundFX.muted = !SoundFX.muted;
         muteIcon.textContent = SoundFX.muted ? '🔇' : '🔊';
         muteText.textContent = SoundFX.muted ? '靜音' : '音效';
       });
 
-      // ============================================================
-      // 3. 像素繪圖工具 (復古 T-Rex, 仙人掌, 翼龍, 雲朵)
-      // ============================================================
-      function getPalette() {
-        if (isNight) {
-          return {
-            bg: '#202124',
-            fg: '#d8d8d8',
-            muted: '#888888',
-            cloud: '#4a4d51',
-            ground: '#b0b3b8'
-          };
-        }
-        return {
-          bg: '#ffffff',
-          fg: '#535353',
-          muted: '#999999',
-          cloud: '#d0d0d0',
-          ground: '#535353'
-        };
-      }
-
-      // 繪製恐龍 (站立/奔跑/跳躍/蹲下/遊戲結束)
+      // 繪製恐龍 / 自訂角色 (站立/奔跑/跳躍/蹲下/遊戲結束)
       function drawDino(p) {
         const x = Math.round(dino.x);
         const y = Math.round(dino.y);
+
+        // 若已載入自訂圖片 (zxcc.png 或使用者上傳的圖片)
+        if (playerImgLoaded) {
+          ctx.save();
+          const aspect = playerImg.naturalWidth / Math.max(1, playerImg.naturalHeight);
+          let drawH = dino.h + 14; // 讓人物比例更清晰
+          let drawW = drawH * aspect;
+          let drawX = x + (dino.w - drawW) / 2;
+          let drawY = GROUND_Y - drawH - (GROUND_Y - dino.h - y);
+
+          if (isDucking && dino.grounded && state !== GAME_STATE.GAME_OVER) {
+            // 蹲下壓扁效果
+            drawH = (dino.h + 14) * 0.58;
+            drawW = drawH * aspect * 1.18;
+            drawX = x + (dino.w - drawW) / 2;
+            drawY = GROUND_Y - drawH;
+          } else if (state === GAME_STATE.PLAYING && dino.grounded) {
+            // 奔跑輕微上下彈跳
+            const bob = dino.runFrame === 0 ? -2 : 0;
+            drawY += bob;
+          }
+
+          if (state === GAME_STATE.GAME_OVER) {
+            // 遊戲結束微傾與半透明
+            ctx.translate(drawX + drawW / 2, drawY + drawH / 2);
+            ctx.rotate(-0.18);
+            ctx.globalAlpha = 0.85;
+            ctx.drawImage(playerImg, -drawW / 2, -drawH / 2, drawW, drawH);
+          } else if (!dino.grounded) {
+            // 跳躍微往前傾
+            ctx.translate(drawX + drawW / 2, drawY + drawH / 2);
+            ctx.rotate(0.08);
+            ctx.drawImage(playerImg, -drawW / 2, -drawH / 2, drawW, drawH);
+          } else {
+            ctx.drawImage(playerImg, drawX, drawY, drawW, drawH);
+          }
+
+          ctx.restore();
+          return;
+        }
+
         ctx.fillStyle = p.fg;
 
         if (isDucking && dino.grounded && state !== GAME_STATE.GAME_OVER) {
@@ -892,10 +933,12 @@
           });
         }
 
-        // 依速度動態調整下一個障礙物間隔
-        const minGap = Math.max(0.55, 1.35 - (speed - BASE_SPEED) / 600);
-        const maxGap = minGap + 0.85;
-        obstacleTimer = minGap + Math.random() * (maxGap - minGap);
+        // 依目前速度動態計算安全生成間距（正版邏輯：寬度與速度成正比 + 基礎反應時間，避免高速無解重疊）
+        const speedRatio = speed / BASE_SPEED;
+        const minSafeDistance = Math.max(200, 175 * speedRatio + 40);
+        const maxSafeDistance = minSafeDistance + 220 + Math.random() * 120;
+        const targetDistance = minSafeDistance + Math.random() * (maxSafeDistance - minSafeDistance);
+        obstacleTimer = targetDistance / speed;
       }
 
       function checkCollision() {
@@ -957,9 +1000,11 @@
         }
 
         // 進行中狀態
-        // 1. 速度與分數成長
-        speed = Math.min(MAX_SPEED, speed + 12 * dt);
-        score += (speed / 30) * dt;
+        // 1. 正版平滑加速曲線與分數成長
+        if (speed < MAX_SPEED) {
+          speed = Math.min(MAX_SPEED, speed + ACCELERATION * dt);
+        }
+        score += (speed / 36) * dt;
 
         // 2. 每 100 分里程碑音效與閃爍
         const currentMilestone = Math.floor(score / 100) * 100;
