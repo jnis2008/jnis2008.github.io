@@ -438,6 +438,53 @@
           this.init();
           this.playTone(180, 60, 0.16, 'sawtooth', 0.09, 0);
           this.playTone(110, 45, 0.2, 'square', 0.08, 0.06);
+        },
+
+        goAway(count = 1) {
+          if (this.muted) return;
+          const total = Math.max(1, Math.min(count, 4));
+          const overlapDelayMs = 160; // 每個重疊障礙物的聲音間隔 (毫秒)
+
+          for (let i = 0; i < total; i++) {
+            setTimeout(() => {
+              if (this.muted) return;
+
+              // 優先嘗試播放同資料夾的 G4.mp3（Audio 物件可真正多軌重疊）
+              try {
+                const audio = new Audio('./G4.mp3');
+                audio.volume = Math.max(0.55, 1.0 - i * 0.12);
+                audio.play().catch(() => {
+                  // 若找不到 G4.mp3 或無法播放，自動退回瀏覽器語音
+                  this.speakGoAway(i);
+                });
+              } catch (e) {
+                this.speakGoAway(i);
+              }
+            }, i * overlapDelayMs);
+          }
+        },
+
+        speakGoAway(index = 0) {
+          if (this.muted || !('speechSynthesis' in window)) return;
+          try {
+            // 不再呼叫 cancel()，讓多個語音可以自然接著/略微重疊播出
+            const utter = new SpeechSynthesisUtterance('走開走開');
+            utter.lang = 'zh-TW';
+            utter.rate = 1.45 + index * 0.08;
+            utter.pitch = 1.1 - index * 0.08;
+            utter.volume = 1.0;
+            window.speechSynthesis.speak(utter);
+          } catch (e) {
+            // 忽略語音合成不支援或限制錯誤
+          }
+        },
+
+        stopSpeech() {
+          if ('speechSynthesis' in window) {
+            try {
+              window.speechSynthesis.cancel();
+            } catch (e) {}
+          }
         }
       };
 
@@ -484,6 +531,7 @@
       };
       playerImg.onerror = () => {
         playerImgLoaded = false;
+        console.warn('未載入主角圖片 ./zxcc.png，已自動使用預設像素恐龍');
       };
       playerImg.src = './zxcc.png';
 
@@ -495,6 +543,7 @@
       };
       cactusImg.onerror = () => {
         cactusImgLoaded = false;
+        console.warn('未載入仙人掌圖片 ./zxccc.png，已自動使用預設像素仙人掌');
       };
       cactusImg.src = './zxccc.png';
 
@@ -604,6 +653,9 @@
       // 靜音按鈕切換
       muteBtn.addEventListener('click', () => {
         SoundFX.muted = !SoundFX.muted;
+        if (SoundFX.muted) {
+          SoundFX.stopSpeech();
+        }
         muteIcon.textContent = SoundFX.muted ? '🔇' : '🔊';
         muteText.textContent = SoundFX.muted ? '靜音' : '音效';
       });
@@ -878,6 +930,7 @@
       // ============================================================
       function startGame() {
         SoundFX.init();
+        SoundFX.stopSpeech();
         state = GAME_STATE.PLAYING;
         score = 0;
         speed = BASE_SPEED;
@@ -932,7 +985,8 @@
             x: LOGICAL_WIDTH + 20,
             y: hy,
             w: 38,
-            h: 20
+            h: 20,
+            warned: false
           });
         } else {
           // 生成仙人掌 (單株、雙株、三株)
@@ -950,7 +1004,8 @@
             w: totalW,
             h,
             unitW,
-            count
+            count,
+            warned: false
           });
         }
 
@@ -1088,6 +1143,15 @@
           const obs = obstacles[i];
           const extraSpeed = obs.type === 'ptero' ? 35 : 0;
           obs.x -= (speed + extraSpeed) * dt;
+
+          // 當障礙物靠近主角時，發出「走開走開」音效（每個障礙物只觸發一次）
+          const dist = obs.x - (dino.x + dino.w);
+          if (!obs.warned && dist > 0 && dist < 170) {
+            obs.warned = true;
+            // 若是多個仙人掌疊在一起 (count > 1)，會依數量稍微重疊播放聲音
+            SoundFX.goAway(obs.count || 1);
+          }
+
           if (obs.x + obs.w < -40) {
             obstacles.splice(i, 1);
           }
