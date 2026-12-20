@@ -518,6 +518,22 @@
               window.speechSynthesis.cancel();
             } catch (e) {}
           }
+        },
+
+        birdToggle: 0,
+        playBirdSound() {
+          if (this.muted) return;
+          const file = this.birdToggle % 2 === 0 ? './cian1.mp3' : './cian2.mp3';
+          this.birdToggle++;
+          try {
+            const audio = new Audio(file);
+            audio.volume = Math.max(0.05, Math.min(1, this.volume));
+            audio.play().catch(() => {
+              console.warn(`找不到鳥的音檔: ${file}，請確認與 index.html 在同一個資料夾`);
+            });
+          } catch (e) {
+            // 忽略瀏覽器音效限制錯誤
+          }
         }
       };
 
@@ -895,11 +911,11 @@
             drawSingleCactus(ox, GROUND_Y, unitW, oh, p);
           }
         } else if (obs.type === 'ptero') {
-          // 翼龍像素繪製
+          // 翼龍像素繪製（綠色）
           const x = Math.round(obs.x);
           const y = Math.round(obs.y);
           const flap = Math.floor(animTime * 8) % 2 === 0;
-          ctx.fillStyle = p.fg;
+          ctx.fillStyle = isNight ? '#34d399' : '#22c55e';
 
           // 頭部與鳥喙
           ctx.fillRect(x, y + 6, 10, 4);
@@ -998,6 +1014,7 @@
         milestoneFlashTimer = 0;
         obstacleTimer = 1.0;
         obstacles = [];
+        SoundFX.birdToggle = 0;
         isDucking = false;
         dino.y = GROUND_Y - dino.h;
         dino.vy = 0;
@@ -1200,15 +1217,19 @@
         }
         for (let i = obstacles.length - 1; i >= 0; i--) {
           const obs = obstacles[i];
-          const extraSpeed = obs.type === 'ptero' ? 35 : 0;
-          obs.x -= (speed + extraSpeed) * dt;
+          obs.x -= speed * dt;
 
-          // 當障礙物靠近主角時，發出「走開走開」音效（每個障礙物只觸發一次）
+          // 當障礙物靠近主角時觸發音效（每個障礙物只觸發一次）
           const dist = obs.x - (dino.x + dino.w);
           if (!obs.warned && dist > 0 && dist < 170) {
             obs.warned = true;
-            // 若是多個仙人掌疊在一起 (count > 1)，會依數量稍微重疊播放聲音
-            SoundFX.goAway(obs.count || 1);
+            if (obs.type === 'ptero') {
+              // 遇到鳥輪流播放 cian1.mp3 / cian2.mp3
+              SoundFX.playBirdSound();
+            } else {
+              // 若是多個仙人掌疊在一起 (count > 1)，會依數量稍微重疊播放聲音
+              SoundFX.goAway(obs.count || 1);
+            }
           }
 
           if (obs.x + obs.w < -40) {
