@@ -485,7 +485,18 @@
       playerImg.onerror = () => {
         playerImgLoaded = false;
       };
-      playerImg.src = 'zxcc.png';
+      playerImg.src = './zxcc.png';
+
+      // 直接載入 zxccc.png 作為仙人掌障礙物圖片
+      const cactusImg = new Image();
+      let cactusImgLoaded = false;
+      cactusImg.onload = () => {
+        cactusImgLoaded = true;
+      };
+      cactusImg.onerror = () => {
+        cactusImgLoaded = false;
+      };
+      cactusImg.src = './zxccc.png';
 
       // 遊戲變數
       let state = GAME_STATE.IDLE;
@@ -732,6 +743,16 @@
 
       // 繪製單一仙人掌
       function drawSingleCactus(x, bottomY, w, h, p) {
+        if (cactusImgLoaded) {
+          const aspect = cactusImg.naturalWidth / Math.max(1, cactusImg.naturalHeight);
+          const drawH = h + 8;
+          const drawW = drawH * aspect;
+          const drawX = x + (w - drawW) / 2;
+          const drawY = bottomY - drawH;
+          ctx.drawImage(cactusImg, drawX, drawY, drawW, drawH);
+          return;
+        }
+
         ctx.fillStyle = p.fg;
         const trunkW = Math.max(6, Math.round(w * 0.42));
         const trunkX = Math.round(x + (w - trunkW) / 2);
